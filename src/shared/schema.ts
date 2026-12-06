@@ -33,6 +33,8 @@ export type Project = {
 export type LibraryComponent = {
   id: string
   name: string
+  category?: string
+  description?: string
   type: ComponentType
   text: string
   width: number

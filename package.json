@@ -1,13 +1,17 @@
 {
   "name": "frontwork",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
+  "bin": {
+    "frontwork-mcp": "out/main/mcp.js"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "mcp": "node out/main/mcp.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && npx --yes tsx e2e/smoke.spec.ts",
