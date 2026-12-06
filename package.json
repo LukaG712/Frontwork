@@ -1,6 +1,8 @@
 {
   "name": "frontwork",
-  "version": "0.4.0",
+  "version": "0.4.1",
+  "description": "Local-first desktop design workspace for visual prototyping, UI libraries, and live React + Vite + Tailwind code editing.",
+  "author": "LukaG712 <LukaG712@users.noreply.github.com>",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
@@ -15,9 +17,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && npx --yes tsx e2e/smoke.spec.ts",
-    "package:win": "npm run build && npx --yes electron-builder --win",
-    "package:mac": "npm run build && npx --yes electron-builder --mac",
-    "package:linux": "npm run build && npx --yes electron-builder --linux"
+    "package:win": "npm run build && npx --yes electron-builder --win --publish never",
+    "package:mac": "npm run build && npx --yes electron-builder --mac --publish never",
+    "package:linux": "npm run build && npx --yes electron-builder --linux --publish never"
   },
   "dependencies": {
     "@babel/parser": "^8.1.5",
