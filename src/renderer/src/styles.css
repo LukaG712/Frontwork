@@ -486,3 +486,8 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
 :root[data-theme='dark'] .live-route-field input, :root[data-theme='dark'] .live-pill-button { border-color: #45434f; background: #2a2932; color: #eeedf4; }
 :root[data-theme='dark'] .website-split-grid { background: #191820; }
 :root[data-theme='dark'] .website-split-pane, :root[data-theme='dark'] .diff-file-card { border-color: #383641; background: #24232c; }
+
+.live-computed-meta { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid #eeedf1; color: #777680; font-size: 9px; }
+.live-computed-meta code { padding: 6px 8px; border-radius: 5px; background: #f6f5fa; color: #45444d; font: 9px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-word; }
+:root[data-theme='dark'] .live-computed-meta { border-color: #383641; }
+:root[data-theme='dark'] .live-computed-meta code { background: #2a2932; color: #d4d2e0; }

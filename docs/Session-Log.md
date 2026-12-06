@@ -2,6 +2,22 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Interactive Live Element Inspector, GitHub Release workflow, and E2E smoke test
+
+### Changes
+
+- Added `LiveWebsiteViewport.tsx` (bridging Electron `<webview>` `ipc-message` element selection with sandboxed `<iframe>` fallback in tests) and `LiveElementInspector.tsx` (editing live Tailwind classes and text and staging diffs directly into `DiffReviewModal`), plus unit test coverage in `LiveElementInspector.test.tsx`.
+- Added tag-triggered GitHub Release workflow (`.github/workflows/release.yml`) to build and attach Windows `.exe`, macOS `.dmg`/`.zip`, and Linux `.AppImage`/`.deb` packages on `v*` tags.
+- Added Playwright Electron E2E smoke test (`e2e/smoke.spec.ts` + `npm run test:e2e`).
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build` verified green.
+
+### Handoff
+
+- Push `live-inspector-and-release`, open PR #2, and tag `v0.4.0` once merged to publish the first packaged GitHub Release.
+
 ## 2026-12-06 — Milestone 4: Multi-OS packaging, W3C tokens, multi-stack export, and opt-in assistant
 
 ### Changes
