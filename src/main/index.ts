@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
+import type { DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
 import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
+import { ChangeSetManager } from './codegen/changeSetManager'
 import { FileStorageService } from './storage'
 
 protocol.registerSchemesAsPrivileged([
@@ -12,12 +14,15 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
+const MAX_DEV_LOGS = 500
 let storageService: FileStorageService | null = null
+const changeSetManager = new ChangeSetManager()
 let selectedProjectDirectory: string | null = null
 let selectedProjectName = ''
 let developmentServer: ChildProcess | null = null
 let developmentServerStarting = false
 let developmentServerStatus: DevelopmentServerStatus = { state: 'idle', message: '' }
+let developmentServerLogs: DevServerLogEntry[] = []
 
 function getStorage(): FileStorageService {
   if (!storageService) {
@@ -26,10 +31,33 @@ function getStorage(): FileStorageService {
   return storageService
 }
 
+function broadcast(channel: string, payload: unknown) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, payload)
+  }
+}
+
 function updateDevelopmentServerStatus(status: DevelopmentServerStatus) {
   developmentServerStatus = status
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send('development-server:status', status)
+  broadcast('development-server:status', status)
+}
+
+function appendDevelopmentLogs(stream: 'stdout' | 'stderr', chunk: Buffer | string) {
+  const lines = chunk.toString().replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').split(/\r?\n/).filter((line) => line.length > 0)
+  if (lines.length === 0) return
+  const now = Date.now()
+  const entries: DevServerLogEntry[] = lines.map((line) => ({ timestamp: now, stream, line }))
+  developmentServerLogs = [...developmentServerLogs, ...entries].slice(-MAX_DEV_LOGS)
+  broadcast('development-server:logs', entries)
+}
+
+function isLoopbackUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname)
+  } catch {
+    return false
   }
 }
 
@@ -94,6 +122,9 @@ ipcMain.handle('development-server:select-project', async (event) => {
   }
   selectedProjectDirectory = directory
   selectedProjectName = name
+  changeSetManager.setProjectRoot(directory, (changedPaths) => {
+    broadcast('live-code:external-change', changedPaths)
+  })
   return { name, hasDevScript }
 })
 
@@ -108,6 +139,7 @@ ipcMain.handle('development-server:start', (_event, value: unknown) => {
   const projectDirectory = selectedProjectDirectory
   const projectName = selectedProjectName
   developmentServerStarting = true
+  developmentServerLogs = []
 
   let child: ChildProcess
   try {
@@ -129,14 +161,15 @@ ipcMain.handle('development-server:start', (_event, value: unknown) => {
   updateDevelopmentServerStatus({ state: 'starting', message: `Starting ${command} in ${projectName}…` })
 
   let recentOutput = ''
-  const inspectOutput = (chunk: Buffer | string) => {
+  const inspectOutput = (stream: 'stdout' | 'stderr') => (chunk: Buffer | string) => {
     if (developmentServer !== child) return
+    appendDevelopmentLogs(stream, chunk)
     recentOutput = `${recentOutput}${chunk.toString()}`.slice(-2000)
     const url = findLoopbackServerUrl(recentOutput)
     if (url) updateDevelopmentServerStatus({ state: 'running', message: `Development server ready in ${projectName}.`, url })
   }
-  child.stdout?.on('data', inspectOutput)
-  child.stderr?.on('data', inspectOutput)
+  child.stdout?.on('data', inspectOutput('stdout'))
+  child.stderr?.on('data', inspectOutput('stderr'))
   child.once('spawn', () => {
     if (developmentServer === child) updateDevelopmentServerStatus({ state: 'running', message: `Development server command is running in ${projectName}.` })
   })
@@ -163,6 +196,13 @@ ipcMain.handle('development-server:stop', () => {
 })
 
 ipcMain.handle('development-server:get-status', () => developmentServerStatus)
+ipcMain.handle('development-server:get-logs', () => developmentServerLogs)
+
+ipcMain.handle('live-code:stage-patch', (_event, request: VisualPatchRequest) => changeSetManager.stagePatch(request))
+ipcMain.handle('live-code:get-changeset', () => changeSetManager.getSummary())
+ipcMain.handle('live-code:discard-changeset', () => changeSetManager.discardAll())
+ipcMain.handle('live-code:apply-changeset', () => changeSetManager.applyAll())
+ipcMain.handle('live-code:revert-last-apply', () => changeSetManager.revertLastApply())
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -176,8 +216,21 @@ function createWindow() {
       preload: join(currentDirectory, '../preload/index.mjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webviewTag: true
     }
+  })
+
+  // Strictly confine embedded <webview> previews to loopback origins and our minimal previewPreload.
+  window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (!params.src || !isLoopbackUrl(params.src)) {
+      event.preventDefault()
+      return
+    }
+    webPreferences.nodeIntegration = false
+    webPreferences.contextIsolation = true
+    webPreferences.sandbox = true
+    webPreferences.preload = join(currentDirectory, '../preload/previewPreload.mjs')
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -212,4 +265,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', stopDevelopmentServer)
+app.on('before-quit', () => {
+  stopDevelopmentServer()
+  changeSetManager.stopWatching()
+})

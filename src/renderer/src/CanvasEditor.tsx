@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
+import type { ChangeSetSummary, DevServerLogEntry } from '../../shared/liveEditing'
 import {
   createDefaultDocument,
   createDefaultPage,
@@ -21,6 +22,7 @@ import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, t
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
 import { InspectorPanel } from './canvas/InspectorPanel'
 import { LayersPanel, type Selection } from './canvas/LayersPanel'
+import { DiffReviewModal } from './live/DiffReviewModal'
 
 function getShadowCss(shadow?: ShadowSize): string | undefined {
   if (shadow === 'sm') return '0 1px 3px rgba(24, 20, 40, 0.14)'
@@ -138,6 +140,14 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   const [websitePreviewInput, setWebsitePreviewInput] = useState(websitePreviewUrl)
   const [websitePreviewError, setWebsitePreviewError] = useState('')
   const [websitePreviewReload, setWebsitePreviewReload] = useState(0)
+  const [websiteCompareMode, setWebsiteCompareMode] = useState<'single' | 'split'>('single')
+  const [websiteRoute, setWebsiteRoute] = useState('/')
+  const [devLogs, setDevLogs] = useState<DevServerLogEntry[]>([])
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const [changeSet, setChangeSet] = useState<ChangeSetSummary>({ diffs: [], canRevert: false, externalChanges: [] })
+  const [diffModalOpen, setDiffModalOpen] = useState(false)
+  const [applyingDiff, setApplyingDiff] = useState(false)
+  const [diffFeedback, setDiffFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [developmentServerCommand, setDevelopmentServerCommand] = useState(() => loadDevelopmentCommand(developmentCommandStorageKey))
   const [developmentProject, setDevelopmentProject] = useState<DevelopmentProject | null>(null)
   const [developmentServerStatus, setDevelopmentServerStatus] = useState<DevelopmentServerStatus>({ state: 'idle', message: '' })
@@ -161,6 +171,17 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   const previewWidth = previewViewport === 'mobile' ? 390 : previewViewport === 'tablet' ? 768 : previewFrame?.width ?? 1024
   const surfaceWidth = Math.max(1400, ...frames.map((frame) => frame.x + frame.width + 160))
   const surfaceHeight = Math.max(1000, ...frames.map((frame) => frame.y + frame.height + 160))
+
+  const effectiveWebsiteUrl = (() => {
+    if (!websitePreviewUrl) return ''
+    if (!websiteRoute || websiteRoute === '/') return websitePreviewUrl
+    try {
+      const base = new URL(websitePreviewUrl)
+      return new URL(websiteRoute.startsWith('/') ? websiteRoute : `/${websiteRoute}`, base.origin).href
+    } catch {
+      return websitePreviewUrl
+    }
+  })()
 
   // Hydrate document and check for crash recovery snapshot from filesystem storage when running in Electron.
   useEffect(() => {
@@ -207,9 +228,28 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
     }
     const unsubscribe = bridge.onDevelopmentServerStatus(receiveStatus)
     void bridge.getDevelopmentServerStatus().then(receiveStatus).catch(() => undefined)
+
+    const unsubscribeLogs = bridge.onDevelopmentServerLogs?.((entries) => {
+      if (!mounted) return
+      setDevLogs((current) => [...current, ...entries].slice(-500))
+    })
+    void bridge.getDevelopmentServerLogs?.().then((initialLogs) => {
+      if (mounted && initialLogs) setDevLogs(initialLogs)
+    }).catch(() => undefined)
+
+    const unsubscribeExternal = bridge.liveCode?.onExternalChange((paths) => {
+      if (!mounted) return
+      setChangeSet((current) => ({ ...current, externalChanges: paths }))
+    })
+    void bridge.liveCode?.getChangeSet().then((summary) => {
+      if (mounted && summary) setChangeSet(summary)
+    }).catch(() => undefined)
+
     return () => {
       mounted = false
       unsubscribe()
+      unsubscribeLogs?.()
+      unsubscribeExternal?.()
     }
   }, [websitePreviewStorageKey])
 
@@ -710,6 +750,45 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
     }
   }
 
+  async function handleApplyDiffs() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    setApplyingDiff(true)
+    setDiffFeedback(null)
+    try {
+      const result = await liveCode.applyChangeSet()
+      setDiffFeedback({ type: result.ok ? 'success' : 'error', message: result.message })
+      const updated = await liveCode.getChangeSet()
+      setChangeSet(updated)
+      if (result.ok) setWebsitePreviewReload((current) => current + 1)
+    } finally {
+      setApplyingDiff(false)
+    }
+  }
+
+  async function handleDiscardDiffs() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    const updated = await liveCode.discardChangeSet()
+    setChangeSet(updated)
+    setDiffFeedback(null)
+  }
+
+  async function handleRevertLastApply() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    setApplyingDiff(true)
+    try {
+      const result = await liveCode.revertLastApply()
+      setDiffFeedback({ type: result.ok ? 'success' : 'error', message: result.message })
+      const updated = await liveCode.getChangeSet()
+      setChangeSet(updated)
+      if (result.ok) setWebsitePreviewReload((current) => current + 1)
+    } finally {
+      setApplyingDiff(false)
+    }
+  }
+
   return (
     <section className="canvas-editor" aria-label="Canvas editor">
       <header className="canvas-toolbar">
@@ -940,17 +1019,95 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                   })()}
                 </div> : <div className="website-preview-content">
                   {websitePreviewError && <p className="website-preview-error" role="alert">{websitePreviewError}</p>}
-                  {websitePreviewUrl ? <iframe
-                    key={`${websitePreviewUrl}-${websitePreviewReload}`}
-                    className="website-preview-frame"
-                    title="Local website live preview"
-                    src={websitePreviewUrl}
-                    sandbox="allow-forms allow-scripts allow-same-origin"
-                    referrerPolicy="no-referrer"
-                  /> : <div className="website-preview-empty">
+                  {websitePreviewUrl && (
+                    <div className="live-code-bar">
+                      <label className="live-route-field">
+                        <span>Route</span>
+                        <input
+                          aria-label="Preview route"
+                          value={websiteRoute}
+                          onChange={(event) => setWebsiteRoute(event.target.value)}
+                          placeholder="/"
+                        />
+                      </label>
+                      <div className="preview-viewport-buttons" role="toolbar" aria-label="Website comparison layout">
+                        <button type="button" aria-pressed={websiteCompareMode === 'single'} onClick={() => setWebsiteCompareMode('single')}>Single</button>
+                        <button type="button" aria-pressed={websiteCompareMode === 'split'} onClick={() => setWebsiteCompareMode('split')}>Desktop + Mobile</button>
+                      </div>
+                      <div className="live-code-actions">
+                        <button type="button" className="live-pill-button" onClick={() => setConsoleOpen((open) => !open)}>
+                          Console ({devLogs.length})
+                        </button>
+                        {(changeSet.diffs.length > 0 || changeSet.canRevert || changeSet.externalChanges.length > 0) && (
+                          <button type="button" className="live-pill-button is-accent" onClick={() => setDiffModalOpen(true)}>
+                            Review diff ({changeSet.diffs.length})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {changeSet.externalChanges.length > 0 && (
+                    <div className="diff-conflict-banner" role="status">
+                      External file changes detected: {changeSet.externalChanges.slice(0, 3).join(', ')}
+                    </div>
+                  )}
+                  {effectiveWebsiteUrl ? (
+                    websiteCompareMode === 'split' ? (
+                      <div className="website-split-grid">
+                        <div className="website-split-pane">
+                          <div className="website-split-label">Desktop · {websiteRoute || '/'}</div>
+                          <iframe
+                            key={`desktop-${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                            className="website-preview-frame"
+                            title="Local website live preview"
+                            src={effectiveWebsiteUrl}
+                            sandbox="allow-forms allow-scripts allow-same-origin"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                        <div className="website-split-pane website-split-mobile">
+                          <div className="website-split-label">Mobile (390px) · {websiteRoute || '/'}</div>
+                          <iframe
+                            key={`mobile-${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                            className="website-preview-frame"
+                            title="Mobile website live preview"
+                            src={effectiveWebsiteUrl}
+                            sandbox="allow-forms allow-scripts allow-same-origin"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <iframe
+                        key={`${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                        className="website-preview-frame"
+                        title="Local website live preview"
+                        src={effectiveWebsiteUrl}
+                        sandbox="allow-forms allow-scripts allow-same-origin"
+                        referrerPolicy="no-referrer"
+                      />
+                    )
+                  ) : <div className="website-preview-empty">
                     <h2>Preview a local website</h2>
                     <p>Start your development server, then enter its localhost address above.</p>
                   </div>}
+                  {consoleOpen && (
+                    <section className="dev-console-drawer" aria-label="Development server console">
+                      <header className="dev-console-header">
+                        <span>Server output</span>
+                        <button type="button" className="layer-mini-button" onClick={() => setDevLogs([])} title="Clear logs">Clear</button>
+                      </header>
+                      <div className="dev-console-lines">
+                        {devLogs.length === 0 ? (
+                          <div className="dev-console-empty">No server output captured yet.</div>
+                        ) : devLogs.map((entry, idx) => (
+                          <div key={`${entry.timestamp}-${idx}`} className={`dev-console-line${entry.stream === 'stderr' ? ' is-stderr' : ''}`}>
+                            {entry.line}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>}
             </section>
           ) : (
@@ -1105,6 +1262,18 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
           spacingTokens={spacingTokens}
           radiusTokens={radiusTokens}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {diffModalOpen && (
+        <DiffReviewModal
+          changeSet={changeSet}
+          applying={applyingDiff}
+          feedback={diffFeedback}
+          onApply={() => void handleApplyDiffs()}
+          onDiscard={() => void handleDiscardDiffs()}
+          onRevert={() => void handleRevertLastApply()}
+          onClose={() => setDiffModalOpen(false)}
         />
       )}
     </section>

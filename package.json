@@ -13,12 +13,17 @@
     "package:win": "npm run build && npx --yes electron-builder --win"
   },
   "dependencies": {
+    "@babel/parser": "^8.1.5",
+    "diff": "^9.0.0",
+    "magic-string": "^1.4.5",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/diff": "^7.0.2",
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",

@@ -2,6 +2,23 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Milestone 3: Live React + Vite + Tailwind projects and safe AST code editing
+
+### Changes
+
+- Added live editing shared contracts (`src/shared/liveEditing.ts`) and optional React 19 Vite source-tagging plugin helper (`src/shared/viteSourcePlugin.ts`).
+- Implemented surgical Babel AST + `magic-string` + `tailwind-merge` JSX patching (`src/main/codegen/tailwindPatcher.ts` + tests) that merges Tailwind utility classes, edits static text, preserves formatting/comments, and safely refuses dynamic JSX expressions.
+- Implemented `ChangeSetManager` (`src/main/codegen/changeSetManager.ts` + tests) with unified diff staging, SHA-256 external-edit conflict protection, atomic apply + revert-last-apply, path-traversal protection, and `src/` file watching.
+- Added loopback-only `<webview>` preload inspector (`src/preload/previewPreload.ts`), `will-attach-webview` security guard, dev server log streaming (500-line ring buffer), side-by-side Desktop + Mobile live website viewports, route bar, collapsible Server Console drawer, and `DiffReviewModal` (`src/renderer/src/live/DiffReviewModal.tsx`).
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build` executed and verified green.
+
+### Handoff
+
+- First Windows release target (v0.4 scope) is code-complete and verified in CI/unit tests. Ready to push & open PR on `LukaG712/Frontwork`, run `npm run package:win` on Windows, or proceed to Milestone 4.
+
 ## 2026-12-06 — Milestone 2: Design system, auto-layout, prototyping, and React + Tailwind export
 
 ### Changes

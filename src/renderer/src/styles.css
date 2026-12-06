@@ -450,3 +450,39 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
 :root[data-theme='dark'] .export-modal-header, :root[data-theme='dark'] .export-modal-tabs, :root[data-theme='dark'] .export-modal-footer { border-color: #383641; background: #24232c; }
 :root[data-theme='dark'] .export-modal-header h2 { color: #eeedf4; }
 :root[data-theme='dark'] .export-modal-tabs button[aria-selected='true'] { border-color: #4a3f78; background: #2e2944; color: #c4b8ff; }
+
+.live-code-bar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #eeedf1; background: #faf9fc; }
+.live-route-field { display: flex; align-items: center; gap: 6px; color: #777680; font-size: 9px; font-weight: 600; }
+.live-route-field input { width: 150px; height: 26px; padding: 0 8px; border: 1px solid #e4e2ec; border-radius: 5px; background: #fff; color: #383740; font: 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.live-code-actions { display: flex; align-items: center; gap: 6px; }
+.live-pill-button { height: 26px; padding: 0 9px; border: 1px solid #e4e2ec; border-radius: 5px; background: #fff; color: #55545d; cursor: pointer; font-size: 9px; font-weight: 600; }
+.live-pill-button.is-accent { border-color: #d6ceff; background: #f2efff; color: #604cda; }
+.website-split-grid { display: flex; flex: 1; min-height: 0; gap: 12px; padding: 12px; overflow: auto; background: #f2f1f6; }
+.website-split-pane { display: flex; flex: 1; min-width: 480px; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid #dcd9e4; border-radius: 8px; background: #fff; }
+.website-split-mobile { flex: 0 0 390px; min-width: 390px; }
+.website-split-label { padding: 6px 10px; border-bottom: 1px solid #eeedf1; background: #faf9fc; color: #73727b; font-size: 9px; font-weight: 600; }
+.dev-console-drawer { display: flex; height: 155px; flex: 0 0 auto; flex-direction: column; border-top: 1px solid #383641; background: #191820; color: #e2e0ec; }
+.dev-console-header { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid #2c2a36; font-size: 9px; font-weight: 600; color: #a7a5b3; }
+.dev-console-lines { flex: 1; overflow-y: auto; padding: 8px 12px; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dev-console-line { white-space: pre-wrap; word-break: break-word; }
+.dev-console-line.is-stderr { color: #f39c9c; }
+.dev-console-empty { color: #777680; font-style: italic; }
+.diff-review-modal { width: min(860px, 100%); }
+.diff-review-body { overflow-y: auto; padding: 14px 20px; display: grid; gap: 12px; }
+.diff-conflict-banner { padding: 8px 12px; border-bottom: 1px solid #f0d7a8; background: #fff8e6; color: #7a5414; font-size: 10px; font-weight: 500; }
+.diff-feedback-banner { padding: 8px 12px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+.diff-feedback-banner.is-success { background: #ecfaf3; color: #1d6f4b; }
+.diff-feedback-banner.is-error { background: #fff2f2; color: #a83c3c; }
+.diff-file-card { overflow: hidden; border: 1px solid #e4e2ec; border-radius: 8px; }
+.diff-file-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #eeedf1; background: #faf9fc; font-size: 10px; }
+.diff-file-header span { color: #777680; font-size: 9px; }
+.diff-code-block { margin: 0; padding: 10px 12px; overflow-x: auto; background: #1d1c26; color: #dcd9ea; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.diff-line-add { background: rgba(66, 189, 138, 0.16); color: #9ff0ca; }
+.diff-line-del { background: rgba(235, 92, 92, 0.16); color: #f7a7a7; }
+.diff-line-hunk { color: #9e91f6; }
+.diff-empty-note { margin: 12px 0; color: #85848d; font-size: 11px; text-align: center; }
+
+:root[data-theme='dark'] .live-code-bar, :root[data-theme='dark'] .website-split-label, :root[data-theme='dark'] .diff-file-header { border-color: #383641; background: #24232c; color: #d7d5e2; }
+:root[data-theme='dark'] .live-route-field input, :root[data-theme='dark'] .live-pill-button { border-color: #45434f; background: #2a2932; color: #eeedf4; }
+:root[data-theme='dark'] .website-split-grid { background: #191820; }
+:root[data-theme='dark'] .website-split-pane, :root[data-theme='dark'] .diff-file-card { border-color: #383641; background: #24232c; }

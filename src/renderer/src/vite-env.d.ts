@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
+import type { ApplyResult, ChangeSetSummary, DevServerLogEntry, VisualPatchRequest } from '../../shared/liveEditing'
 import type { CanvasDocument, LibraryData, RecoverySnapshot, WorkspaceData } from '../../shared/schema'
 
 export type FrontworkStorageBridge = {
@@ -17,6 +18,15 @@ export type FrontworkStorageBridge = {
   importImage: (projectId: string) => Promise<{ url: string; filename: string; name: string } | null>
 }
 
+export type FrontworkLiveCodeBridge = {
+  stagePatch: (request: VisualPatchRequest) => Promise<{ ok: true; summary: ChangeSetSummary } | { ok: false; error: string }>
+  getChangeSet: () => Promise<ChangeSetSummary>
+  discardChangeSet: () => Promise<ChangeSetSummary>
+  applyChangeSet: () => Promise<ApplyResult>
+  revertLastApply: () => Promise<ApplyResult>
+  onExternalChange: (listener: (paths: string[]) => void) => () => void
+}
+
 declare global {
   interface Window {
     frontwork: {
@@ -26,6 +36,9 @@ declare global {
       stopDevelopmentServer: () => Promise<{ ok: boolean; message: string }>
       getDevelopmentServerStatus: () => Promise<DevelopmentServerStatus>
       onDevelopmentServerStatus: (listener: (status: DevelopmentServerStatus) => void) => () => void
+      getDevelopmentServerLogs?: () => Promise<DevServerLogEntry[]>
+      onDevelopmentServerLogs?: (listener: (entries: DevServerLogEntry[]) => void) => () => void
+      liveCode?: FrontworkLiveCodeBridge
       storage?: FrontworkStorageBridge
     }
   }
