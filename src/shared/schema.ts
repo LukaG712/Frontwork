@@ -8,6 +8,7 @@ export type JustifyContent = 'flex-start' | 'center' | 'flex-end' | 'space-betwe
 export type FontWeight = '400' | '500' | '600' | '700'
 export type TextAlign = 'left' | 'center' | 'right'
 export type ShadowSize = 'none' | 'sm' | 'md' | 'lg'
+export type HoverEffect = 'none' | 'lift' | 'glow' | 'fade'
 
 export type FramePreset = {
   id: string
@@ -60,6 +61,13 @@ export type ScaleToken = {
   value: number
 }
 
+export type TypographyToken = {
+  id: string
+  name: string
+  fontSize: number
+  fontWeight: FontWeight
+}
+
 export type AssistantSettings = {
   enabled: boolean
   endpointUrl: string
@@ -85,6 +93,7 @@ export type LibraryData = {
   tokens: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  typographyTokens?: TypographyToken[]
 }
 
 export type CanvasFrame = {
@@ -118,8 +127,10 @@ export type CanvasElement = {
   colorTokenId?: string
   fillTokenId?: string
   radiusTokenId?: string
+  typographyTokenId?: string
   componentId?: string
   linkFrameId?: string
+  hoverEffect?: HoverEffect
   opacity?: number
   visible?: boolean
   locked?: boolean
@@ -134,11 +145,23 @@ export type CanvasElement = {
   shadow?: ShadowSize
 }
 
+export type CanvasComment = {
+  id: string
+  frameId: string
+  x: number
+  y: number
+  author: string
+  body: string
+  createdAt: number
+  resolved?: boolean
+}
+
 export type CanvasPage = {
   id: string
   name: string
   frames: CanvasFrame[]
   elements: CanvasElement[]
+  comments?: CanvasComment[]
 }
 
 export type CanvasDocument = {
@@ -185,6 +208,13 @@ export const defaultRadiusTokens: ScaleToken[] = [
   { id: 'radius-sm', name: 'Radius SM', value: 4 },
   { id: 'radius-md', name: 'Radius MD', value: 8 },
   { id: 'radius-lg', name: 'Radius LG', value: 16 }
+]
+
+export const defaultTypographyTokens: TypographyToken[] = [
+  { id: 'type-display', name: 'Display', fontSize: 32, fontWeight: '700' },
+  { id: 'type-heading', name: 'Heading', fontSize: 22, fontWeight: '700' },
+  { id: 'type-body', name: 'Body', fontSize: 14, fontWeight: '400' },
+  { id: 'type-caption', name: 'Caption', fontSize: 11, fontWeight: '500' }
 ]
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -267,6 +297,20 @@ export function createDefaultDocument(title = 'Untitled design'): CanvasDocument
   }
 }
 
+export function isTypographyToken(value: unknown): value is TypographyToken {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    typeof value.fontSize === 'number' && Number.isFinite(value.fontSize) && value.fontSize > 0 &&
+    (value.fontWeight === '400' || value.fontWeight === '500' || value.fontWeight === '600' || value.fontWeight === '700')
+}
+
+export function isCanvasComment(value: unknown): value is CanvasComment {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.frameId === 'string' &&
+    typeof value.x === 'number' && Number.isFinite(value.x) &&
+    typeof value.y === 'number' && Number.isFinite(value.y) &&
+    typeof value.author === 'string' && typeof value.body === 'string' &&
+    typeof value.createdAt === 'number' && Number.isFinite(value.createdAt)
+}
+
 function sanitizePage(value: unknown): CanvasPage | null {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
   if (!Array.isArray(value.frames) || !Array.isArray(value.elements)) return null
@@ -274,7 +318,10 @@ function sanitizePage(value: unknown): CanvasPage | null {
   if (frames.length === 0) return null
   const frameIds = new Set(frames.map((frame) => frame.id))
   const elements = value.elements.filter(isCanvasElement).filter((element) => frameIds.has(element.frameId))
-  return { id: value.id, name: value.name || 'Page', frames, elements }
+  const comments = Array.isArray(value.comments)
+    ? value.comments.filter(isCanvasComment).filter((comment) => frameIds.has(comment.frameId))
+    : []
+  return { id: value.id, name: value.name || 'Page', frames, elements, comments }
 }
 
 export function normalizeCanvasDocument(saved: unknown, fallbackTitle?: string): CanvasDocument {
@@ -302,7 +349,7 @@ export function normalizeCanvasDocument(saved: unknown, fallbackTitle?: string):
       version: 2,
       title,
       activePageId: 'page-1',
-      pages: [{ id: 'page-1', name: 'Page 1', frames, elements }]
+      pages: [{ id: 'page-1', name: 'Page 1', frames, elements, comments: [] }]
     }
   }
 
@@ -348,14 +395,16 @@ export function normalizeLibraryData(saved: unknown): LibraryData {
       components: defaultComponents,
       tokens: defaultTokens,
       spacingTokens: defaultSpacingTokens,
-      radiusTokens: defaultRadiusTokens
+      radiusTokens: defaultRadiusTokens,
+      typographyTokens: defaultTypographyTokens
     }
   }
   const components = Array.isArray(saved.components) ? saved.components.filter(isLibraryComponent) : defaultComponents
   const tokens = Array.isArray(saved.tokens) ? saved.tokens.filter(isColorToken) : defaultTokens
   const spacingTokens = Array.isArray(saved.spacingTokens) ? saved.spacingTokens.filter(isScaleToken) : defaultSpacingTokens
   const radiusTokens = Array.isArray(saved.radiusTokens) ? saved.radiusTokens.filter(isScaleToken) : defaultRadiusTokens
-  return { version: 2, components, tokens, spacingTokens, radiusTokens }
+  const typographyTokens = Array.isArray(saved.typographyTokens) ? saved.typographyTokens.filter(isTypographyToken) : defaultTypographyTokens
+  return { version: 2, components, tokens, spacingTokens, radiusTokens, typographyTokens }
 }
 
 /**

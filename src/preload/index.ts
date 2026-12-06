@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('frontwork', {
     discardChangeSet: (): Promise<ChangeSetSummary> => ipcRenderer.invoke('live-code:discard-changeset'),
     applyChangeSet: (): Promise<ApplyResult> => ipcRenderer.invoke('live-code:apply-changeset'),
     revertLastApply: (): Promise<ApplyResult> => ipcRenderer.invoke('live-code:revert-last-apply'),
+    readSnippet: (filePath: string, line: number): Promise<{ ok: true; relativePath: string; startLine: number; lines: string[] } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('live-code:read-snippet', filePath, line),
     onExternalChange: (listener: (paths: string[]) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, paths: string[]) => listener(paths)
       ipcRenderer.on('live-code:external-change', handler)

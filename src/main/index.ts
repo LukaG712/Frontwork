@@ -203,6 +203,7 @@ ipcMain.handle('live-code:get-changeset', () => changeSetManager.getSummary())
 ipcMain.handle('live-code:discard-changeset', () => changeSetManager.discardAll())
 ipcMain.handle('live-code:apply-changeset', () => changeSetManager.applyAll())
 ipcMain.handle('live-code:revert-last-apply', () => changeSetManager.revertLastApply())
+ipcMain.handle('live-code:read-snippet', (_event, filePath: string, line: number) => changeSetManager.readSourceSnippet(filePath, line))
 
 function createWindow() {
   const window = new BrowserWindow({

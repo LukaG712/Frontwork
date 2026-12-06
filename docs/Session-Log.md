@@ -2,6 +2,23 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Four-pillar completeness (Figma, Framer, Design Systems, Onlook)
+
+### Changes
+
+- **Figma pillar:** Added Shift+click multi-select with an Align & Distribute toolbar (`src/renderer/src/canvas/alignment.ts` + tests) and pinnable canvas review comments (`CanvasComment` pins with resolve/reopen/delete popovers persisted in `document.json`).
+- **Framer pillar:** Added interactive hover effects (`lift`, `glow`, `fade`) in `InspectorPanel`, live CSS transitions in Design Preview, and real Tailwind `transition`/`hover:*` classes in `exportReactTailwind.ts`.
+- **Design Systems pillar:** Added reusable Typography tokens (`Display`, `Heading`, `Body`, `Caption`) in `schema.ts` and `InspectorPanel`.
+- **Onlook pillar:** Added safe project-scoped `readSourceSnippet` IPC (`ChangeSetManager`, `main/index.ts`, `preload/index.ts`) displaying surrounding JSX source lines directly inside `LiveElementInspector`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build` executed and verified green.
+
+### Handoff
+
+- Open PR #5 for `pillar-completeness-v0.5`.
+
 ## 2026-12-06 — Frontwork UI Kit, MCP Server for t3code, and v0.4.0 release prep
 
 ### Changes
