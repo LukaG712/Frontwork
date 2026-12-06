@@ -1,176 +1,123 @@
 # Frontwork
 
-Frontwork is a desktop design workspace that brings visual design, live website previews, reusable UI libraries, and real-project editing together. It should let people move from an idea to a design and from that design to working code without losing the connection between them.
+Frontwork is a local-first desktop design workspace that brings visual design, live website previews, reusable UI libraries, and reviewable code-connected editing together. It lets designers and developers move from an idea to a design and from that design to working code without losing the connection between them.
 
-This document records the initial product direction and requirements. It is a starting point for discussion, not a finalized technical specification.
+Frontwork takes inspiration from **Figma's** collaborative design canvas, **Framer's** visual website building, **UI libraries and design systems**, and **[Onlook's](https://github.com/onlook-dev/onlook)** local-first, live-app and code-connected workflow.
 
-## Product vision
+---
 
-Designers and developers should be able to work on a shared visual canvas, explore multiple responsive layouts, reuse components and design systems, and connect their work to a real website or code repository when they are ready. Prototypes should be useful on their own, while code-backed designs should remain connected to the project they represent.
+## Implemented Capabilities (v0.5.0)
 
-Frontwork takes inspiration from Figma's collaborative design canvas, Framer's visual website building, UI libraries and design systems, and [Onlook](https://github.com/onlook-dev/onlook)'s local-first, live-app and code-connected workflow. These products are references for capabilities, not a specification to copy.
+### 1. Workspace & Local-First Storage
+- **Desktop app** built with Electron, React 19, TypeScript, and Vite (`Home`, `Canvas`, `Projects`, `Libraries`, `Settings`).
+- **Atomic filesystem persistence** under Electron's `userData` directory (`%APPDATA%\Frontwork\storage` on Windows, `~/Library/Application Support/frontwork/storage` on macOS, `~/.config/frontwork/storage` on Linux) with one-time automatic migration from legacy `localStorage`.
+- **Crash recovery snapshots** with a restore/dismiss recovery banner on reopen.
+- **Scoped image assets** imported via native file dialogs and served read-only over `frontwork-asset://` with strict path-traversal guards.
 
-## Who it is for
+### 2. Design Canvas (Figma-Inspired)
+- **Multi-page, multi-frame canvas** with smooth zoom (`Ctrl+Wheel`, `Ctrl+0`, toolbar controls) and pan (Spacebar+drag or middle-mouse drag).
+- **Direct manipulation:** draggable frames and layers (`text`, `rectangle`, `button`, `image`), 8-point resize handles (`Shift` aspect-ratio lock), and alignment snap guides.
+- **Multi-select & alignment:** `Shift+click` multiple elements to reveal the **Align & Distribute** toolbar (left/center/right, top/middle/bottom, horizontal/vertical distribution).
+- **Layer management:** visibility toggle, lock toggle, z-order controls, keyboard shortcuts (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` 100-step undo/redo, `Ctrl+D` duplicate, Arrow / `Shift+Arrow` nudge, `Delete`/`Backspace`).
+- **Canvas review comments:** drop numbered comment pins onto any frame with resolve/reopen/delete popovers persisted in the project document.
 
-- Designers who want to create and iterate on interfaces visually.
-- Front-end developers who want to work on actual projects rather than hand off static mockups.
-- Product teams that need a shared place to explore, review, and reuse interface patterns.
+### 3. Visual Website Building & Export (Framer-Inspired)
+- **Responsive layout:** viewport presets (`Desktop 1440×900`, `Laptop 1280×800`, `Tablet 768×1024`, `Mobile 390×844`) and Flexbox auto-layout (`Freeform`, `Auto-layout Vertical`, `Auto-layout Horizontal`, gap, padding, align, justify) that reflows live across Design Preview widths.
+- **Visual styling & interactions:** typography controls, border radius, shadows, opacity, interactive **Hover Effects** (`lift`, `glow`, `fade`), and clickable frame-to-frame prototype links in Design Preview.
+- **Multi-stack export modal:** export any frame or design system to:
+  - **React + Tailwind CSS** (`.tsx`)
+  - **Next.js App Router** (`.tsx`, `'use client'` aware)
+  - **Standalone HTML + CSS** (`.html`)
+  - **Tailwind v4 `@theme` CSS Tokens** (`tokens.css`)
+  - **W3C Design Tokens (DTCG)** (`design.tokens.json`)
+  - **Portable Frontwork JSON** (`.frontwork.json`)
 
-These are initial assumptions; the first target user should be validated before the product scope is locked.
+### 4. UI Libraries & Design Systems
+- **Frontwork UI Kit:** 16 built-in, categorized primitives across **Buttons**, **Inputs**, **Cards**, **Navigation**, **Feedback**, and **Typography** with category filter pills and one-click canvas insertion.
+- **Custom components:** save any selected canvas layer as a reusable component, insert linked instances, or detach instances in the inspector.
+- **Design tokens:** live-editable **Color tokens** (updates propagate automatically to all bound layers), **Spacing** and **Radius** scale tokens, **Typography tokens** (`Display`, `Heading`, `Body`, `Caption`), and **W3C `.tokens.json` import/export**.
 
-## Product principles
+### 5. Live Projects & Safe Code Editing (Onlook-Inspired)
+- **Local dev server management:** choose a local React + Vite + Tailwind project folder via native dialog, configure the dev command (default `npm run dev`), explicitly confirm before launching, stream stdout/stderr in a collapsible 500-line **Server Console**, and terminate the process tree cleanly on stop or app exit (including `taskkill /T /F` on Windows).
+- **Side-by-side live preview:** compare **Single** or **Desktop + Mobile (390px)** viewports with a live route bar (`/`, `/about`, etc.) and loopback-only security enforcement (`localhost`, `127.0.0.1`, `::1`).
+- **Live Element Inspector:** toggle **Select element** in Website Preview to click any element in the running app (via loopback-only `<webview>` preload using `data-fw-oid` or React Fiber `_debugSource`), view the surrounding JSX source lines, edit Tailwind classes or static text, and stage a diff.
+- **Reviewable AST patching & safety:** surgical Babel AST + `magic-string` + `tailwind-merge` edits preserve comments and formatting and safely refuse dynamic JSX expressions. All edits are staged in **Review Diff** (`DiffReviewModal`), checked with SHA-256 hashes against external edits (with a `src/` file watcher), applied atomically only on explicit confirmation, and reversible via **Revert last apply**.
 
-- **Design and code stay connected:** a live project preview should represent the real project, not a disconnected screenshot.
-- **Start visually:** the canvas should be useful for exploration before a user connects a code repository.
-- **Reuse instead of recreate:** components, tokens, assets, and UI libraries should be available across designs and projects.
-- **User work stays under user control:** make project changes visible, reviewable, and reversible.
-- **Local-first by default:** keep project files and private design work on the user's device unless they choose to use a remote service.
-- **Grow in coherent steps:** deliver a useful end-to-end workflow before adding every advanced capability.
+### 6. MCP Server for `t3code` & Coding Agents
+Frontwork includes a local stdio **Model Context Protocol (MCP)** server (`out/main/mcp.js`) so you can connect Frontwork directly to `t3code` or any MCP client.
 
-## Product scope
+Build the app once (`npm run build`), then add this to your `t3code` / MCP client config (also available to copy in **Settings → MCP Server**):
 
-The long-term product combines these capability areas:
+```json
+{
+  "mcpServers": {
+    "frontwork": {
+      "command": "node",
+      "args": ["<path-to-frontwork>/out/main/mcp.js"]
+    }
+  }
+}
+```
 
-### Projects and workspaces
+**Exposed MCP tools:**
+- `list_projects` — list local Frontwork design projects
+- `get_project_canvas` — read a project's multi-page canvas document
+- `list_libraries` — list saved components, built-in UI Kit primitives, and design tokens
+- `add_canvas_element` — insert a UI Kit component or custom element onto a project canvas
+- `export_frame_code` — export a frame to `react-tailwind`, `nextjs`, `html-css`, `tokens-css`, or `w3c-tokens`
+- `patch_jsx_element` — preview (or apply with `apply: true`) a surgical Tailwind/text AST patch with unified diff
 
-- Create a blank design project or open an existing web project.
-- Organize multiple projects and design explorations.
-- Keep project files, canvas documents, and their associated previews easy to find.
+**Exposed MCP resources:** `frontwork://workspace` and `frontwork://libraries`.
 
-### Design canvas
+### 7. Optional Assisted Design
+- Strictly opt-in and **off by default** in **Settings**.
+- Supports local or BYOK OpenAI-compatible endpoints (e.g. Ollama at `http://localhost:11434/v1`) with strict proposal validation (`assistantProposals.ts`) so any proposed edits pass through the same Diff Review approval gate. No account or cloud service is ever required.
 
-- Provide a zoomable, pannable workspace for pages, artboards, website frames, and references.
-- Support multiple pages and viewport sizes side by side.
-- Show a layer or object list and make it practical to select, move, resize, group, and arrange content.
-- Support common interface content such as text, images, shapes, and reusable components.
-- Include undo and redo for design operations.
+---
 
-### Visual editor and prototyping
+## Development & Verification
 
-- Let users change layout, typography, color, spacing, sizing, and other visual properties through direct manipulation and inspector controls.
-- Support responsive variants and previewing designs at different viewport sizes.
-- Allow links or interactions between frames for presenting a simple user flow.
-- Preserve a distinction between freeform prototype content and content connected to a real project.
-
-### Live website preview and code-connected editing
-
-- Run or connect to a user's web project and display its live output in canvas frames.
-- Support comparing pages, routes, and viewport sizes.
-- Let users select an element in the preview and make supported visual changes to the underlying project.
-- Show which project files are affected and provide a reviewable change before applying it.
-- Detect external changes and explain when the preview or design may be out of date.
-
-### UI libraries and design systems
-
-- Create, organize, and reuse components across projects.
-- Support shared design tokens such as color, typography, spacing, and radii.
-- Allow users to browse and preview a library before adding items to a design.
-- Define an import and compatibility strategy for popular component libraries and design-system formats after the initial framework targets are chosen.
-
-### Assets, sharing, and handoff
-
-- Manage images, icons, fonts, and other design assets used in a project.
-- Provide useful ways to hand off or export designs and prototypes.
-- Make it clear which assets are embedded in a design and which are referenced from a project.
-
-### Assisted design (later capability)
-
-- Explore optional integrations with coding or design agents for generating variations, answering questions about selected elements, or proposing edits.
-- Keep suggestions reviewable and require user approval before changing project files or running project commands.
-- Do not make an AI provider, account, or cloud service a requirement for the core canvas and editor.
-
-## Core user journeys
-
-1. **Explore an idea:** create a blank project, add frames and interface elements, and compare visual directions on the canvas.
-2. **Build a reusable system:** define shared styles and components, then use them in several pages or explorations.
-3. **Connect a real website:** open a project, start or connect its preview, and inspect its pages in responsive frames.
-4. **Make and review a change:** select a supported element, edit its visual properties, inspect the proposed project changes, and apply or discard them.
-5. **Present or hand off work:** share a reviewable design or export an artifact in formats selected for the initial release.
-
-## Delivery roadmap
-
-The order below is a proposed sequence. It keeps all the requested capability areas in the destination while avoiding an attempt to build them all at once.
-
-### 0. Product and technical discovery
-
-- Confirm the first target users and the primary first-release workflow.
-- Choose desktop operating systems to support and decide whether a web companion is in scope.
-- Select the initial project formats, web frameworks, and UI library targets.
-- Compare implementation options for the desktop shell, canvas, rendering, local storage, and project preview.
-- Define the project's compatibility, licensing, privacy, and distribution requirements.
-
-### 1. Workspace foundation
-
-- Create the desktop app shell and a project home.
-- Build the initial canvas with pages, frames, selection, movement, resizing, zoom, and pan.
-- Add basic text, shape, and image elements plus a property inspector and layer list.
-- Persist projects locally and provide reliable undo, redo, and recovery after an unexpected close.
-
-### 2. Useful design and reusable components
-
-- Add responsive frame presets, layout controls, and simple interactive prototypes.
-- Add reusable components, styles, and design tokens.
-- Establish asset management and the first import/export formats.
-
-### 3. Live projects and safe code editing
-
-- Open a supported local web project and show its running pages in canvas frames.
-- Add viewport comparison and selection of supported elements in the live preview.
-- Generate reviewable code changes, show a diff, and let the user apply or discard them.
-- Add safeguards for project state, failed commands, and changes made outside Frontwork.
-
-### 4. Broader ecosystem and collaboration
-
-- Expand supported frameworks, component libraries, and design interchange formats based on user needs.
-- Improve sharing, review, and team workflows.
-- Evaluate optional agent integrations and other advanced creative workflows.
-
-## Quality, privacy, and safety requirements
-
-- **Project protection:** never silently overwrite or delete user project files. Show the affected files and changes, and provide a practical recovery path.
-- **Explicit control:** ask before applying code edits, installing dependencies, or running commands that can change project state.
-- **Local privacy:** disclose any data sent to third-party services; keep credentials out of project files, logs, and shared artifacts.
-- **Reliability:** recover saved work after crashes and handle an unavailable or failed development server without losing the design.
-- **Usability:** support keyboard navigation and common editing shortcuts; consider accessibility in the canvas, inspector, and dialogs.
-- **Performance:** keep selection and common canvas interactions responsive with realistic projects; establish measurable targets during discovery.
-- **Interoperability:** document supported project and library formats and make unsupported cases clear rather than silently degrading them.
-
-## Open decisions before implementation
-
-- Which operating systems must the first desktop release support?
-- Who is the primary first-release user: designer, developer, or a mixed team?
-- Should the first release prioritize standalone prototyping or editing a live project?
-- Which web framework(s) and component library format should be supported first?
-- Which design files and export formats are essential for the first release?
-- Is collaboration required initially, or can projects remain local-first for the first milestone?
-- Which, if any, AI or agent integrations are desired, and what permissions should they have?
-- What project size and canvas scale should define performance targets?
-
-## Initial success criteria
-
-The first useful release should let a user create and save a design locally, arrange and edit several frames on a canvas, reuse basic components or styles, and reopen the project without losing work. The product should then extend this same workspace to live project previews and reviewable code edits, rather than making users start over in a separate tool.
-
-## Initial desktop scaffold
-
-The first implementation is a desktop application built with Electron, React, TypeScript, and Vite. The workspace includes Home, Canvas, Projects, Libraries, and Settings. Projects can be created, renamed, searched, opened, and deleted; each project has a separate canvas document. The canvas supports multiple draggable frames and draggable text, rectangle, and button layers, with a layer list, property inspector, zoom controls, and local autosave. Its design preview renders the selected frame at desktop, tablet, or mobile viewport widths and reflects inspector edits immediately. Website preview can launch a configurable command in a selected local project folder (default `npm run dev`) or connect to an already-running loopback server. Libraries include reusable component presets and color tokens, and selected canvas layers can be saved as components. Settings include the workspace name, light/dark/system appearance, and project-deletion confirmation.
-
-Workspace records, preferences, library data, canvas documents, local preview addresses, and development commands are stored in the renderer's local storage on the device. The standalone design preview renders the canvas model and does not reflow its absolutely positioned layers. In Website preview, choose a local project folder and enter a development server command such as `npm run dev`, `pnpm dev`, or `yarn start`; explicitly confirm before launching it. Frontwork does not install dependencies or edit project files. Commands run in the selected folder with the current user's permissions, so only run commands from projects you trust. A visible stop control ends the launched process, and closing Frontwork also stops it. When loopback output is detected, Frontwork fills the local preview URL automatically; users can also enter an HTTP(S) address on `localhost`, `127.0.0.1`, or `::1` manually. Websites load in a sandboxed iframe, and their URL is stored per design project. Project folders are selected through a native dialog, and the renderer receives only narrow project/server actions rather than filesystem access.
-
-From this directory, install dependencies and start the desktop app with:
+Install dependencies and run the desktop app locally:
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-Validate a production build and TypeScript types with:
+Validate TypeScript types, unit/interaction tests (Vitest + React Testing Library), production Electron + MCP bundles, and Playwright Electron E2E smoke test:
 
 ```sh
-npm run build
 npm run typecheck
 npm test
+npm run build
+npm run test:e2e
 ```
 
-Automated interaction tests use Vitest, React Testing Library, and jsdom. They cover canvas layer editing, frame management, dragging, zoom, save/restore, project lifecycle, library insertion and color-token persistence, and workspace settings.
+Run the MCP server directly over stdio:
 
-The interface uses system fonts and does not fetch assets or fonts from a remote service at runtime.
+```sh
+npm run mcp
+```
+
+---
+
+## Packaging & Releases
+
+Build installers locally for your platform:
+
+```sh
+npm run package:win    # Windows NSIS setup + portable .exe (x64)
+npm run package:mac    # macOS .dmg + .zip (arm64 + x64)
+npm run package:linux  # Linux .AppImage + .deb (x64)
+```
+
+- **CI (`.github/workflows/ci.yml`):** runs `typecheck`, `test`, and `build` across `windows-latest`, `macos-latest`, and `ubuntu-latest` on every PR and push to `main`.
+- **Releases (`.github/workflows/release.yml`):** pushing a `v*` tag automatically packages Windows, macOS, and Linux installers and publishes them to GitHub Releases.
+
+---
+
+## Privacy & Safety Principles
+
+- **Local-first by default:** workspace data, canvas documents, libraries, and preferences stay on your device; the UI uses system fonts and makes no outbound requests at runtime.
+- **No silent file overwrites:** Frontwork never edits project files or runs commands without explicit user confirmation, detects external file edits before applying, and supports one-click revert.
+- **Scoped boundaries:** project folders and images are chosen via native OS dialogs, embedded previews are restricted to loopback origins, and the renderer stays sandboxed with `contextIsolation: true` and `nodeIntegration: false`.
