@@ -2,6 +2,21 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Update README documentation to match Frontwork v0.5.0
+
+### Changes
+
+- Rewrote `readme.md` to accurately document all implemented v0.5.0 capabilities (atomic filesystem storage, Figma-style multi-select/align/comments, Framer-style auto-layout/hover effects/multi-stack export, UI Kit & typography/color/scale/W3C tokens, Onlook-style live `<webview>` inspection & AST diff patching, `t3code` MCP server setup, and multi-OS packaging/CI).
+- Bumped `package.json` version to `0.5.0`.
+
+### Verification
+
+- Reviewed `readme.md` against all implemented modules, scripts, and workflows.
+
+### Handoff
+
+- Open PR #6 for `docs-update-v0.5`.
+
 ## 2026-12-06 — Four-pillar completeness (Figma, Framer, Design Systems, Onlook)
 
 ### Changes
