@@ -3,6 +3,7 @@ import CanvasEditor from './CanvasEditor'
 import { LibrariesView, ProjectsView, SettingsView } from './WorkspaceViews'
 import {
   createWorkspaceId,
+  hydrateWorkspaceFromDisk,
   loadColorTokens,
   loadLibraryComponents,
   loadProjects,
@@ -11,6 +12,8 @@ import {
   saveLibraryComponents,
   saveProjects,
   saveWorkspaceSettings,
+  syncLibrariesToDisk,
+  syncWorkspaceToDisk,
   type ColorToken,
   type LibraryComponent,
   type Project
@@ -37,7 +40,20 @@ function App() {
   const activeProject = projects.find((project) => project.id === activeProjectId)
 
   useEffect(() => {
+    let active = true
+    void hydrateWorkspaceFromDisk().then((hydrated) => {
+      if (!active || !hydrated) return
+      setProjects(hydrated.workspace.projects)
+      setSettings(hydrated.workspace.settings)
+      setComponents(hydrated.libraries.components)
+      setTokens(hydrated.libraries.tokens)
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     saveWorkspaceSettings(settings)
+    syncWorkspaceToDisk(projects, settings)
   }, [settings])
 
   useEffect(() => {
@@ -54,6 +70,7 @@ function App() {
   function updateProjects(next: Project[]) {
     setProjects(next)
     saveProjects(next)
+    syncWorkspaceToDisk(next, settings)
   }
 
   function createProject() {
@@ -85,6 +102,7 @@ function App() {
     } catch {
       // The project record can still be removed if local storage is unavailable.
     }
+    void window.frontwork?.storage?.deleteProject(project.id).catch(() => undefined)
     updateProjects(projects.filter((item) => item.id !== project.id))
     if (activeProjectId === project.id) setActiveProjectId(null)
   }
@@ -92,6 +110,7 @@ function App() {
   function updateComponents(next: LibraryComponent[]) {
     setComponents(next)
     saveLibraryComponents(next)
+    syncLibrariesToDisk(next, tokens)
   }
 
   function createComponent(name: string) {
@@ -116,6 +135,7 @@ function App() {
   function updateTokens(next: ColorToken[]) {
     setTokens(next)
     saveColorTokens(next)
+    syncLibrariesToDisk(components, next)
   }
 
   function createToken(name: string, value: string) {

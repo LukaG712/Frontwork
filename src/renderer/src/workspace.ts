@@ -1,57 +1,28 @@
-export type ComponentType = 'text' | 'rectangle' | 'button'
+import {
+  defaultComponents,
+  defaultSettings,
+  defaultTokens,
+  isColorToken,
+  isLibraryComponent,
+  isProject,
+  normalizeCanvasDocument,
+  normalizeSettings,
+  type ColorToken,
+  type ComponentType,
+  type LibraryComponent,
+  type LibraryData,
+  type Project,
+  type WorkspaceData,
+  type WorkspaceSettings
+} from '../../shared/schema'
 
-export type Project = {
-  id: string
-  name: string
-  createdAt: number
-  updatedAt: number
-}
-
-export type LibraryComponent = {
-  id: string
-  name: string
-  type: ComponentType
-  text: string
-  width: number
-  height: number
-  color: string
-  background: string
-}
-
-export type ColorToken = {
-  id: string
-  name: string
-  value: string
-}
-
-export type WorkspaceSettings = {
-  workspaceName: string
-  theme: 'system' | 'light' | 'dark'
-  confirmDelete: boolean
-}
+export type { ColorToken, ComponentType, LibraryComponent, Project, WorkspaceSettings }
+export { defaultSettings }
 
 export const projectStorageKey = 'frontwork.projects.v1'
 export const libraryComponentsStorageKey = 'frontwork.library.components.v1'
 export const colorTokensStorageKey = 'frontwork.library.tokens.v1'
 export const settingsStorageKey = 'frontwork.settings.v1'
-
-export const defaultSettings: WorkspaceSettings = {
-  workspaceName: 'Personal workspace',
-  theme: 'system',
-  confirmDelete: true
-}
-
-const defaultComponents: LibraryComponent[] = [
-  { id: 'component-primary-button', name: 'Primary button', type: 'button', text: 'Get started', width: 150, height: 44, color: '#ffffff', background: '#6f5be8' },
-  { id: 'component-heading', name: 'Heading', type: 'text', text: 'Your next big idea', width: 260, height: 52, color: '#292735', background: 'transparent' },
-  { id: 'component-soft-card', name: 'Soft card', type: 'rectangle', text: '', width: 220, height: 140, color: '#292735', background: '#eeeaff' }
-]
-
-const defaultTokens: ColorToken[] = [
-  { id: 'token-brand', name: 'Brand violet', value: '#6f5be8' },
-  { id: 'token-ink', name: 'Ink', value: '#292735' },
-  { id: 'token-surface', name: 'Soft surface', value: '#eeeaff' }
-]
 
 export function createWorkspaceId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -64,28 +35,6 @@ function readArray(key: string): unknown[] | null {
   } catch {
     return null
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isProject(value: unknown): value is Project {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
-    typeof value.createdAt === 'number' && typeof value.updatedAt === 'number'
-}
-
-function isLibraryComponent(value: unknown): value is LibraryComponent {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
-    (value.type === 'text' || value.type === 'rectangle' || value.type === 'button') &&
-    typeof value.text === 'string' && typeof value.width === 'number' && Number.isFinite(value.width) && value.width > 0 &&
-    typeof value.height === 'number' && Number.isFinite(value.height) && value.height > 0 &&
-    typeof value.color === 'string' && typeof value.background === 'string'
-}
-
-function isColorToken(value: unknown): value is ColorToken {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
-    typeof value.value === 'string' && /^#[\da-f]{6}$/i.test(value.value)
 }
 
 export function loadProjects(): Project[] {
@@ -117,12 +66,7 @@ export function saveColorTokens(tokens: ColorToken[]) {
 export function loadWorkspaceSettings(): WorkspaceSettings {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(settingsStorageKey) ?? 'null')
-    if (!isRecord(saved)) return defaultSettings
-    return {
-      workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
-      theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
-      confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete
-    }
+    return normalizeSettings(saved)
   } catch {
     return defaultSettings
   }
@@ -139,4 +83,71 @@ function saveValue(key: string, value: unknown) {
   } catch {
     return false
   }
+}
+
+/**
+ * Hydrates workspace and library state from main-process filesystem storage when available.
+ * If no filesystem workspace exists yet, migrates any existing localStorage data once.
+ */
+export async function hydrateWorkspaceFromDisk(): Promise<{ workspace: WorkspaceData; libraries: LibraryData } | null> {
+  const bridge = window.frontwork?.storage
+  if (!bridge) return null
+
+  const exists = await bridge.hasWorkspace()
+  if (!exists) {
+    const localProjects = loadProjects()
+    const localSettings = loadWorkspaceSettings()
+    const localComponents = loadLibraryComponents()
+    const localTokens = loadColorTokens()
+
+    const workspace: WorkspaceData = { version: 2, projects: localProjects, settings: localSettings }
+    const libraries: LibraryData = { version: 2, components: localComponents, tokens: localTokens }
+
+    await bridge.saveWorkspace(workspace)
+    await bridge.saveLibraries(libraries)
+
+    // Migrate each project's canvas document (and the standalone scratch canvas if present)
+    for (const project of localProjects) {
+      try {
+        const raw = JSON.parse(window.localStorage.getItem(`frontwork.project.${project.id}.canvas.v1`) ?? 'null') as unknown
+        if (raw) {
+          await bridge.saveDocument(project.id, normalizeCanvasDocument(raw, project.name))
+        }
+      } catch {
+        // Skip unreadable legacy entries; defaults will be used on open.
+      }
+    }
+    try {
+      const scratchRaw = JSON.parse(window.localStorage.getItem('frontwork.canvas.v1') ?? 'null') as unknown
+      if (scratchRaw) {
+        await bridge.saveDocument('scratch', normalizeCanvasDocument(scratchRaw))
+      }
+    } catch {
+      // Ignore unreadable scratch canvas.
+    }
+
+    return { workspace, libraries }
+  }
+
+  const [workspace, libraries] = await Promise.all([
+    bridge.loadWorkspace(),
+    bridge.loadLibraries()
+  ])
+  saveProjects(workspace.projects)
+  saveWorkspaceSettings(workspace.settings)
+  saveLibraryComponents(libraries.components)
+  saveColorTokens(libraries.tokens)
+  return { workspace, libraries }
+}
+
+export function syncWorkspaceToDisk(projects: Project[], settings: WorkspaceSettings) {
+  const bridge = window.frontwork?.storage
+  if (!bridge) return
+  void bridge.saveWorkspace({ version: 2, projects, settings }).catch(() => undefined)
+}
+
+export function syncLibrariesToDisk(components: LibraryComponent[], tokens: ColorToken[]) {
+  const bridge = window.frontwork?.storage
+  if (!bridge) return
+  void bridge.saveLibraries({ version: 2, components, tokens }).catch(() => undefined)
 }

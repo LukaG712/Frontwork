@@ -373,3 +373,54 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   .inline-create-form { align-items: stretch; flex-wrap: wrap; }
   .inline-create-form .page-search { flex-basis: 60%; }
 }
+
+.toolbar-divider { display: inline-block; width: 1px; height: 18px; margin: 0 3px; background: #e8e6ed; }
+.canvas-action-button:disabled { cursor: not-allowed; opacity: .4; }
+.recovery-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; border-bottom: 1px solid #f0d7a8; background: #fff9eb; color: #75531a; font-size: 10px; }
+.recovery-banner-actions { display: flex; gap: 8px; }
+.recovery-banner-actions button { padding: 4px 10px; border: 1px solid #e6c68a; border-radius: 5px; background: #fff; color: #75531a; cursor: pointer; font-size: 9px; font-weight: 600; }
+.canvas-pages-section { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f0eff3; }
+.canvas-page-list { display: grid; gap: 3px; }
+.canvas-page-row { display: flex; align-items: center; gap: 4px; border-radius: 5px; }
+.canvas-page-row.selected { background: #f2efff; }
+.canvas-page-tab { flex: 1; min-width: 0; padding: 6px 8px; overflow: hidden; border: 0; border-radius: 5px; background: transparent; color: #66656e; cursor: pointer; font-size: 9px; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-page-row.selected .canvas-page-tab { color: #604cda; font-weight: 600; }
+.canvas-layer-item { display: flex; align-items: center; gap: 2px; border-radius: 5px; }
+.canvas-layer-item:hover { background: #f8f7fb; }
+.canvas-layer-item.selected { background: #f2efff; }
+.canvas-layer-item.is-hidden-layer { opacity: .5; }
+.canvas-layer-item .canvas-layer-row { flex: 1; }
+.canvas-layer-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 1px; padding-right: 4px; opacity: .55; }
+.canvas-layer-item:hover .canvas-layer-actions, .canvas-layer-item.selected .canvas-layer-actions { opacity: 1; }
+.layer-mini-button { display: grid; width: 17px; height: 17px; place-items: center; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #777680; cursor: pointer; font-size: 9px; }
+.layer-mini-button:hover:not(:disabled) { background: #e9e4ff; color: #604cda; }
+.layer-mini-button:disabled { cursor: not-allowed; opacity: .3; }
+.canvas-viewport.is-panning { cursor: grab; }
+.canvas-viewport.is-panning:active { cursor: grabbing; }
+.canvas-frame { overflow: visible; }
+.canvas-object { overflow: visible; }
+.canvas-object.is-locked { cursor: default; }
+.object-image { border: 1px solid #dcd9e4; border-radius: 4px; overflow: hidden; }
+.canvas-image-content { width: 100%; height: 100%; display: block; pointer-events: none; }
+.canvas-image-placeholder { color: #7d7a8c; font-size: 11px; font-weight: 600; }
+.preview-image img { width: 100%; height: 100%; display: block; }
+.resize-handle { position: absolute; z-index: 6; width: 8px; height: 8px; border: 1.5px solid #6f5be8; border-radius: 2px; background: #fff; touch-action: none; }
+.handle-nw { top: -4px; left: -4px; cursor: nwse-resize; }
+.handle-n { top: -4px; left: calc(50% - 4px); cursor: ns-resize; }
+.handle-ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.handle-e { top: calc(50% - 4px); right: -4px; cursor: ew-resize; }
+.handle-se { right: -4px; bottom: -4px; cursor: nwse-resize; }
+.handle-s { bottom: -4px; left: calc(50% - 4px); cursor: ns-resize; }
+.handle-sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.handle-w { top: calc(50% - 4px); left: -4px; cursor: ew-resize; }
+.snap-guide { position: absolute; z-index: 5; pointer-events: none; background: #e84c90; }
+.snap-guide-vertical { top: 0; bottom: 0; width: 1px; }
+.snap-guide-horizontal { right: 0; left: 0; height: 1px; }
+
+:root[data-theme='dark'] .toolbar-divider { background: #383641; }
+:root[data-theme='dark'] .canvas-pages-section { border-color: #383641; }
+:root[data-theme='dark'] .canvas-page-tab { color: #c4c2cf; }
+:root[data-theme='dark'] .canvas-page-row.selected, :root[data-theme='dark'] .canvas-layer-item.selected { background: #332e4d; }
+:root[data-theme='dark'] .canvas-layer-item:hover { background: #2c2a36; }
+:root[data-theme='dark'] .recovery-banner { border-color: #5b4927; background: #2e2618; color: #f1d49b; }
+:root[data-theme='dark'] .recovery-banner-actions button { border-color: #6f5930; background: #3c311d; color: #f1d49b; }

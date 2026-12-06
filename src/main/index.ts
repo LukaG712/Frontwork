@@ -1,16 +1,30 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
+import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
+import { FileStorageService } from './storage'
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'frontwork-asset', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+])
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
+let storageService: FileStorageService | null = null
 let selectedProjectDirectory: string | null = null
 let selectedProjectName = ''
 let developmentServer: ChildProcess | null = null
 let developmentServerStarting = false
 let developmentServerStatus: DevelopmentServerStatus = { state: 'idle', message: '' }
+
+function getStorage(): FileStorageService {
+  if (!storageService) {
+    storageService = new FileStorageService(join(app.getPath('userData'), 'storage'))
+  }
+  return storageService
+}
 
 function updateDevelopmentServerStatus(status: DevelopmentServerStatus) {
   developmentServerStatus = status
@@ -37,6 +51,30 @@ function stopDevelopmentServer() {
     child.kill()
   }
 }
+
+ipcMain.handle('storage:has-workspace', () => getStorage().hasWorkspaceFile())
+ipcMain.handle('storage:load-workspace', () => getStorage().loadWorkspace())
+ipcMain.handle('storage:save-workspace', (_event, data: WorkspaceData) => getStorage().saveWorkspace(data))
+ipcMain.handle('storage:load-libraries', () => getStorage().loadLibraries())
+ipcMain.handle('storage:save-libraries', (_event, data: LibraryData) => getStorage().saveLibraries(data))
+ipcMain.handle('storage:load-document', (_event, projectId: string, fallbackTitle?: string) => getStorage().loadDocument(projectId, fallbackTitle))
+ipcMain.handle('storage:save-document', (_event, projectId: string, document: CanvasDocument) => getStorage().saveDocument(projectId, document))
+ipcMain.handle('storage:delete-project', (_event, projectId: string) => getStorage().deleteProjectData(projectId))
+ipcMain.handle('storage:save-recovery', (_event, projectId: string, document: CanvasDocument) => getStorage().saveRecoverySnapshot(projectId, document))
+ipcMain.handle('storage:load-recovery', (_event, projectId: string) => getStorage().loadRecoverySnapshot(projectId))
+ipcMain.handle('storage:clear-recovery', (_event, projectId: string) => getStorage().clearRecoverySnapshot(projectId))
+
+ipcMain.handle('storage:import-image', async (event, projectId: string) => {
+  const parentWindow = BrowserWindow.fromWebContents(event.sender)
+  if (!parentWindow) return null
+  const result = await dialog.showOpenDialog(parentWindow, {
+    title: 'Choose an image',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }]
+  })
+  if (result.canceled || !result.filePaths[0]) return null
+  return getStorage().importImageAsset(projectId, result.filePaths[0])
+})
 
 ipcMain.handle('development-server:select-project', async (event) => {
   if (developmentServer || developmentServerStarting) return { name: selectedProjectName, hasDevScript: false, error: 'Stop the running server before selecting another project.' }
@@ -150,6 +188,19 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  protocol.handle('frontwork-asset', (request) => {
+    try {
+      const parsed = new URL(request.url)
+      const projectId = parsed.hostname
+      const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''))
+      const filePath = getStorage().resolveAssetPath(projectId, filename)
+      if (!filePath) return new Response('Not found', { status: 404 })
+      return net.fetch(pathToFileURL(filePath).toString())
+    } catch {
+      return new Response('Bad request', { status: 400 })
+    }
+  })
+
   createWindow()
 
   app.on('activate', () => {
