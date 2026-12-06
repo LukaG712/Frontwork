@@ -3,14 +3,19 @@ import CanvasEditor from './CanvasEditor'
 import { LibrariesView, ProjectsView, SettingsView } from './WorkspaceViews'
 import {
   createWorkspaceId,
+  hydrateWorkspaceFromDisk,
   loadColorTokens,
   loadLibraryComponents,
   loadProjects,
+  loadRadiusTokens,
+  loadSpacingTokens,
   loadWorkspaceSettings,
   saveColorTokens,
   saveLibraryComponents,
   saveProjects,
   saveWorkspaceSettings,
+  syncLibrariesToDisk,
+  syncWorkspaceToDisk,
   type ColorToken,
   type LibraryComponent,
   type Project
@@ -31,13 +36,30 @@ function App() {
   const [projects, setProjects] = useState(loadProjects)
   const [components, setComponents] = useState(loadLibraryComponents)
   const [tokens, setTokens] = useState(loadColorTokens)
+  const [spacingTokens, setSpacingTokens] = useState(loadSpacingTokens)
+  const [radiusTokens, setRadiusTokens] = useState(loadRadiusTokens)
   const [settings, setSettings] = useState(loadWorkspaceSettings)
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [pendingComponent, setPendingComponent] = useState<LibraryComponent | null>(null)
   const activeProject = projects.find((project) => project.id === activeProjectId)
 
   useEffect(() => {
+    let active = true
+    void hydrateWorkspaceFromDisk().then((hydrated) => {
+      if (!active || !hydrated) return
+      setProjects(hydrated.workspace.projects)
+      setSettings(hydrated.workspace.settings)
+      setComponents(hydrated.libraries.components)
+      setTokens(hydrated.libraries.tokens)
+      if (hydrated.libraries.spacingTokens) setSpacingTokens(hydrated.libraries.spacingTokens)
+      if (hydrated.libraries.radiusTokens) setRadiusTokens(hydrated.libraries.radiusTokens)
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     saveWorkspaceSettings(settings)
+    syncWorkspaceToDisk(projects, settings)
   }, [settings])
 
   useEffect(() => {
@@ -54,6 +76,7 @@ function App() {
   function updateProjects(next: Project[]) {
     setProjects(next)
     saveProjects(next)
+    syncWorkspaceToDisk(next, settings)
   }
 
   function createProject() {
@@ -85,6 +108,7 @@ function App() {
     } catch {
       // The project record can still be removed if local storage is unavailable.
     }
+    void window.frontwork?.storage?.deleteProject(project.id).catch(() => undefined)
     updateProjects(projects.filter((item) => item.id !== project.id))
     if (activeProjectId === project.id) setActiveProjectId(null)
   }
@@ -92,6 +116,7 @@ function App() {
   function updateComponents(next: LibraryComponent[]) {
     setComponents(next)
     saveLibraryComponents(next)
+    syncLibrariesToDisk(next, tokens, spacingTokens, radiusTokens)
   }
 
   function createComponent(name: string) {
@@ -103,7 +128,10 @@ function App() {
       width: 150,
       height: 44,
       color: '#ffffff',
-      background: '#6f5be8'
+      background: '#6f5be8',
+      borderRadius: 8,
+      fontSize: 13,
+      fontWeight: '600'
     }
     updateComponents([component, ...components])
   }
@@ -116,10 +144,26 @@ function App() {
   function updateTokens(next: ColorToken[]) {
     setTokens(next)
     saveColorTokens(next)
+    syncLibrariesToDisk(components, next, spacingTokens, radiusTokens)
   }
 
   function createToken(name: string, value: string) {
     updateTokens([{ id: createWorkspaceId('token'), name, value }, ...tokens])
+  }
+
+  function updateTokenValue(id: string, value: string) {
+    updateTokens(tokens.map((token) => token.id === id ? { ...token, value } : token))
+  }
+
+  function importW3cTokens(imported: { colorTokens: ColorToken[]; spacingTokens: { id: string; name: string; value: number }[]; radiusTokens: { id: string; name: string; value: number }[] }) {
+    const nextColors = [...imported.colorTokens, ...tokens]
+    const nextSpacing = [...imported.spacingTokens, ...spacingTokens]
+    const nextRadius = [...imported.radiusTokens, ...radiusTokens]
+    setTokens(nextColors)
+    setSpacingTokens(nextSpacing)
+    setRadiusTokens(nextRadius)
+    saveColorTokens(nextColors)
+    syncLibrariesToDisk(components, nextColors, nextSpacing, nextRadius)
   }
 
   function insertComponent(component: LibraryComponent) {
@@ -192,6 +236,8 @@ function App() {
             projectTitle={activeProject?.name}
             insertComponent={pendingComponent}
             colorTokens={tokens}
+            spacingTokens={spacingTokens}
+            radiusTokens={radiusTokens}
             onComponentInserted={() => setPendingComponent(null)}
             onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
             onSaveComponent={saveComponent}
@@ -208,10 +254,14 @@ function App() {
           <LibrariesView
             components={components}
             tokens={tokens}
+            spacingTokens={spacingTokens}
+            radiusTokens={radiusTokens}
             onCreateComponent={createComponent}
             onDeleteComponent={(component) => updateComponents(components.filter((item) => item.id !== component.id))}
             onInsertComponent={insertComponent}
             onCreateToken={createToken}
+            onUpdateToken={updateTokenValue}
+            onImportW3cTokens={importW3cTokens}
             onDeleteToken={(token) => updateTokens(tokens.filter((item) => item.id !== token.id))}
           />
         ) : (

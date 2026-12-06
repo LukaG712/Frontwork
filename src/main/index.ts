@@ -1,21 +1,63 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
+import type { DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
+import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
+import { ChangeSetManager } from './codegen/changeSetManager'
+import { FileStorageService } from './storage'
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'frontwork-asset', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+])
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
+const MAX_DEV_LOGS = 500
+let storageService: FileStorageService | null = null
+const changeSetManager = new ChangeSetManager()
 let selectedProjectDirectory: string | null = null
 let selectedProjectName = ''
 let developmentServer: ChildProcess | null = null
 let developmentServerStarting = false
 let developmentServerStatus: DevelopmentServerStatus = { state: 'idle', message: '' }
+let developmentServerLogs: DevServerLogEntry[] = []
+
+function getStorage(): FileStorageService {
+  if (!storageService) {
+    storageService = new FileStorageService(join(app.getPath('userData'), 'storage'))
+  }
+  return storageService
+}
+
+function broadcast(channel: string, payload: unknown) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, payload)
+  }
+}
 
 function updateDevelopmentServerStatus(status: DevelopmentServerStatus) {
   developmentServerStatus = status
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send('development-server:status', status)
+  broadcast('development-server:status', status)
+}
+
+function appendDevelopmentLogs(stream: 'stdout' | 'stderr', chunk: Buffer | string) {
+  const lines = chunk.toString().replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').split(/\r?\n/).filter((line) => line.length > 0)
+  if (lines.length === 0) return
+  const now = Date.now()
+  const entries: DevServerLogEntry[] = lines.map((line) => ({ timestamp: now, stream, line }))
+  developmentServerLogs = [...developmentServerLogs, ...entries].slice(-MAX_DEV_LOGS)
+  broadcast('development-server:logs', entries)
+}
+
+function isLoopbackUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname)
+  } catch {
+    return false
   }
 }
 
@@ -38,6 +80,30 @@ function stopDevelopmentServer() {
   }
 }
 
+ipcMain.handle('storage:has-workspace', () => getStorage().hasWorkspaceFile())
+ipcMain.handle('storage:load-workspace', () => getStorage().loadWorkspace())
+ipcMain.handle('storage:save-workspace', (_event, data: WorkspaceData) => getStorage().saveWorkspace(data))
+ipcMain.handle('storage:load-libraries', () => getStorage().loadLibraries())
+ipcMain.handle('storage:save-libraries', (_event, data: LibraryData) => getStorage().saveLibraries(data))
+ipcMain.handle('storage:load-document', (_event, projectId: string, fallbackTitle?: string) => getStorage().loadDocument(projectId, fallbackTitle))
+ipcMain.handle('storage:save-document', (_event, projectId: string, document: CanvasDocument) => getStorage().saveDocument(projectId, document))
+ipcMain.handle('storage:delete-project', (_event, projectId: string) => getStorage().deleteProjectData(projectId))
+ipcMain.handle('storage:save-recovery', (_event, projectId: string, document: CanvasDocument) => getStorage().saveRecoverySnapshot(projectId, document))
+ipcMain.handle('storage:load-recovery', (_event, projectId: string) => getStorage().loadRecoverySnapshot(projectId))
+ipcMain.handle('storage:clear-recovery', (_event, projectId: string) => getStorage().clearRecoverySnapshot(projectId))
+
+ipcMain.handle('storage:import-image', async (event, projectId: string) => {
+  const parentWindow = BrowserWindow.fromWebContents(event.sender)
+  if (!parentWindow) return null
+  const result = await dialog.showOpenDialog(parentWindow, {
+    title: 'Choose an image',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }]
+  })
+  if (result.canceled || !result.filePaths[0]) return null
+  return getStorage().importImageAsset(projectId, result.filePaths[0])
+})
+
 ipcMain.handle('development-server:select-project', async (event) => {
   if (developmentServer || developmentServerStarting) return { name: selectedProjectName, hasDevScript: false, error: 'Stop the running server before selecting another project.' }
   const parentWindow = BrowserWindow.fromWebContents(event.sender)
@@ -56,6 +122,9 @@ ipcMain.handle('development-server:select-project', async (event) => {
   }
   selectedProjectDirectory = directory
   selectedProjectName = name
+  changeSetManager.setProjectRoot(directory, (changedPaths) => {
+    broadcast('live-code:external-change', changedPaths)
+  })
   return { name, hasDevScript }
 })
 
@@ -70,6 +139,7 @@ ipcMain.handle('development-server:start', (_event, value: unknown) => {
   const projectDirectory = selectedProjectDirectory
   const projectName = selectedProjectName
   developmentServerStarting = true
+  developmentServerLogs = []
 
   let child: ChildProcess
   try {
@@ -91,14 +161,15 @@ ipcMain.handle('development-server:start', (_event, value: unknown) => {
   updateDevelopmentServerStatus({ state: 'starting', message: `Starting ${command} in ${projectName}…` })
 
   let recentOutput = ''
-  const inspectOutput = (chunk: Buffer | string) => {
+  const inspectOutput = (stream: 'stdout' | 'stderr') => (chunk: Buffer | string) => {
     if (developmentServer !== child) return
+    appendDevelopmentLogs(stream, chunk)
     recentOutput = `${recentOutput}${chunk.toString()}`.slice(-2000)
     const url = findLoopbackServerUrl(recentOutput)
     if (url) updateDevelopmentServerStatus({ state: 'running', message: `Development server ready in ${projectName}.`, url })
   }
-  child.stdout?.on('data', inspectOutput)
-  child.stderr?.on('data', inspectOutput)
+  child.stdout?.on('data', inspectOutput('stdout'))
+  child.stderr?.on('data', inspectOutput('stderr'))
   child.once('spawn', () => {
     if (developmentServer === child) updateDevelopmentServerStatus({ state: 'running', message: `Development server command is running in ${projectName}.` })
   })
@@ -125,6 +196,13 @@ ipcMain.handle('development-server:stop', () => {
 })
 
 ipcMain.handle('development-server:get-status', () => developmentServerStatus)
+ipcMain.handle('development-server:get-logs', () => developmentServerLogs)
+
+ipcMain.handle('live-code:stage-patch', (_event, request: VisualPatchRequest) => changeSetManager.stagePatch(request))
+ipcMain.handle('live-code:get-changeset', () => changeSetManager.getSummary())
+ipcMain.handle('live-code:discard-changeset', () => changeSetManager.discardAll())
+ipcMain.handle('live-code:apply-changeset', () => changeSetManager.applyAll())
+ipcMain.handle('live-code:revert-last-apply', () => changeSetManager.revertLastApply())
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -138,8 +216,21 @@ function createWindow() {
       preload: join(currentDirectory, '../preload/index.mjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webviewTag: true
     }
+  })
+
+  // Strictly confine embedded <webview> previews to loopback origins and our minimal previewPreload.
+  window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (!params.src || !isLoopbackUrl(params.src)) {
+      event.preventDefault()
+      return
+    }
+    webPreferences.nodeIntegration = false
+    webPreferences.contextIsolation = true
+    webPreferences.sandbox = true
+    webPreferences.preload = join(currentDirectory, '../preload/previewPreload.mjs')
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -150,6 +241,19 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  protocol.handle('frontwork-asset', (request) => {
+    try {
+      const parsed = new URL(request.url)
+      const projectId = parsed.hostname
+      const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''))
+      const filePath = getStorage().resolveAssetPath(projectId, filename)
+      if (!filePath) return new Response('Not found', { status: 404 })
+      return net.fetch(pathToFileURL(filePath).toString())
+    } catch {
+      return new Response('Bad request', { status: 400 })
+    }
+  })
+
   createWindow()
 
   app.on('activate', () => {
@@ -161,4 +265,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', stopDevelopmentServer)
+app.on('before-quit', () => {
+  stopDevelopmentServer()
+  changeSetManager.stopWatching()
+})

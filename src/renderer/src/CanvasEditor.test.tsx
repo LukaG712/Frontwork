@@ -19,9 +19,15 @@ class TestPointerEvent extends MouseEvent {
 }
 
 type SavedDocument = {
+  version: 2
   title: string
-  frames: { id: string; name: string; x: number; y: number; width: number; height: number }[]
-  elements: { id: string; name: string; type: string; frameId: string; x: number; y: number; width: number; height: number; text: string }[]
+  activePageId: string
+  pages: {
+    id: string
+    name: string
+    frames: { id: string; name: string; x: number; y: number; width: number; height: number }[]
+    elements: { id: string; name: string; type: string; frameId: string; x: number; y: number; width: number; height: number; text: string }[]
+  }[]
 }
 
 beforeEach(() => {
@@ -87,8 +93,9 @@ describe('CanvasEditor interactions', () => {
     })
 
     const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}') as SavedDocument
-    expect(saved.elements).toHaveLength(1)
-    expect(saved.elements[0]).toMatchObject({ text: 'A tested heading', width: 320 })
+    expect(saved.version).toBe(2)
+    expect(saved.pages[0].elements).toHaveLength(1)
+    expect(saved.pages[0].elements[0]).toMatchObject({ text: 'A tested heading', width: 320 })
 
     unmount()
     render(<CanvasEditor />)
@@ -235,5 +242,94 @@ describe('CanvasEditor interactions', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('pnpm run preview -- --host 127.0.0.1'))
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Only run commands from projects you trust'))
     expect(window.frontwork.startDevelopmentServer).toHaveBeenCalledWith('pnpm run preview -- --host 127.0.0.1')
+  })
+
+  it('supports undo and redo for canvas edits', async () => {
+    const user = userEvent.setup()
+    render(<CanvasEditor />)
+
+    await user.click(screen.getByTitle('Add text'))
+    expect(screen.getByRole('button', { name: 'Text 1, select and drag' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('button', { name: 'Text 1, select and drag' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByRole('button', { name: 'Text 1, select and drag' })).toBeTruthy()
+  })
+
+  it('adds and switches between multiple pages with independent layers', async () => {
+    const user = userEvent.setup()
+    render(<CanvasEditor />)
+
+    await user.click(screen.getByTitle('Add text'))
+    expect(screen.getByRole('button', { name: 'Text 1, select and drag' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Add page' }))
+    expect(screen.getByRole('tab', { name: 'Page 2', selected: true })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Text 1, select and drag' })).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: 'Page 1' }))
+    expect(screen.getByRole('button', { name: 'Text 1, select and drag' })).toBeTruthy()
+  })
+
+  it('resizes a selected element via its southeast resize handle and adds image layers', async () => {
+    const user = userEvent.setup()
+    render(<CanvasEditor />)
+
+    await user.click(screen.getByTitle('Add rectangle'))
+    const rect = screen.getByRole('button', { name: 'Rectangle 1, select and drag' })
+    const seHandle = rect.querySelector('.handle-se')!
+    const canvasWorld = document.querySelector('.canvas-world')!
+
+    fireEvent.pointerDown(seHandle, { button: 0, pointerId: 2, clientX: 200, clientY: 200 })
+    fireEvent.pointerMove(canvasWorld, { pointerId: 2, clientX: 240, clientY: 232 })
+    fireEvent.pointerUp(canvasWorld, { pointerId: 2 })
+
+    // Default rectangle is 180x120; at 0.8 zoom, +40px clientX => +50px width, +32px clientY => +40px height.
+    expect(rect.style.width).toBe('230px')
+    expect(rect.style.height).toBe('160px')
+
+    await user.click(screen.getByTitle('Add image'))
+    expect(screen.getByRole('button', { name: 'Image 2, select and drag' })).toBeTruthy()
+  })
+
+  it('migrates legacy v1 flat canvas documents into v2 multi-page format', () => {
+    window.localStorage.setItem(storageKey, JSON.stringify({
+      title: 'Legacy Design',
+      frames: [{ id: 'f1', name: 'Hero', x: 100, y: 100, width: 800, height: 600, background: '#ffffff' }],
+      elements: [{ id: 'e1', frameId: 'f1', type: 'text', name: 'Title', x: 20, y: 20, width: 200, height: 40, text: 'Migrated!', color: '#111111', background: 'transparent' }]
+    }))
+
+    render(<CanvasEditor />)
+    expect((screen.getByLabelText('Design name') as HTMLInputElement).value).toBe('Legacy Design')
+    expect(screen.getByRole('button', { name: 'Title, select and drag' }).textContent).toBe('Migrated!')
+  })
+
+  it('supports prototype link navigation in Design Preview and React + Tailwind export', async () => {
+    const user = userEvent.setup()
+    render(<CanvasEditor />)
+
+    // Add a second frame, then select Frame 1 and add a button linking to Frame 2
+    await user.click(screen.getByTitle('Add frame'))
+    await user.click(screen.getByRole('button', { name: 'Desktop' }))
+    await user.click(screen.getByTitle('Add button'))
+
+    const linkSelect = screen.getByLabelText('Prototype link') as HTMLSelectElement
+    const targetOption = Array.from(linkSelect.options).find((opt) => opt.text.includes('Frame 2'))!
+    await user.selectOptions(linkSelect, targetOption.value)
+
+    // Verify clicking the button in Design Preview navigates to Frame 2
+    await user.click(screen.getByRole('button', { name: 'Preview design' }))
+    expect(screen.getByRole('article', { name: 'Live preview page: Desktop' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Button' }))
+    expect(screen.getByRole('article', { name: 'Live preview page: Frame 2' })).toBeTruthy()
+
+    // Open Export modal and verify generated React + Tailwind code
+    await user.click(screen.getByRole('button', { name: 'Edit design' }))
+    await user.click(screen.getByRole('button', { name: 'Desktop' }))
+    await user.click(screen.getByRole('button', { name: 'Export code' }))
+    expect(screen.getByRole('dialog', { name: 'Export design' }).textContent).toContain('export function Desktop')
+    expect(screen.getByRole('dialog', { name: 'Export design' }).textContent).toContain('onNavigate?.(')
   })
 })

@@ -1,39 +1,56 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
-import type { ColorToken, LibraryComponent } from './workspace'
+import type { ChangeSetSummary, DevServerLogEntry } from '../../shared/liveEditing'
+import {
+  createDefaultDocument,
+  createDefaultPage,
+  normalizeCanvasDocument,
+  resolveColorToken,
+  resolveScaleToken,
+  type CanvasDocument,
+  type CanvasElement,
+  type CanvasFrame,
+  type CanvasPage,
+  type ColorToken,
+  type LibraryComponent,
+  type RecoverySnapshot,
+  type ScaleToken,
+  type ShadowSize
+} from '../../shared/schema'
+import { ExportModal } from './canvas/ExportModal'
+import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
+import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
+import { InspectorPanel } from './canvas/InspectorPanel'
+import { LayersPanel, type Selection } from './canvas/LayersPanel'
+import { DiffReviewModal } from './live/DiffReviewModal'
 
-type CanvasFrame = {
-  id: string
-  name: string
-  x: number
-  y: number
-  width: number
-  height: number
-  background: string
+function getShadowCss(shadow?: ShadowSize): string | undefined {
+  if (shadow === 'sm') return '0 1px 3px rgba(24, 20, 40, 0.14)'
+  if (shadow === 'md') return '0 6px 16px rgba(24, 20, 40, 0.16)'
+  if (shadow === 'lg') return '0 14px 32px rgba(24, 20, 40, 0.22)'
+  return undefined
 }
 
-type CanvasElement = {
-  id: string
-  frameId: string
-  type: 'text' | 'rectangle' | 'button'
-  name: string
-  x: number
-  y: number
-  width: number
-  height: number
-  text: string
-  color: string
-  background: string
+function getFrameContentStyle(frame: CanvasFrame): CSSProperties {
+  if (frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col') {
+    return {
+      display: 'flex',
+      flexDirection: frame.layoutMode === 'flex-row' ? 'row' : 'column',
+      gap: frame.gap ?? 16,
+      padding: frame.padding ?? 24,
+      alignItems: frame.alignItems ?? 'flex-start',
+      justifyContent: frame.justifyContent ?? 'flex-start',
+      flexWrap: 'wrap'
+    }
+  }
+  return {}
 }
 
-type CanvasDocument = {
-  title: string
-  frames: CanvasFrame[]
-  elements: CanvasElement[]
-}
+type DragState =
+  | ({ mode: 'move' } & Selection & { pointerX: number; pointerY: number; originX: number; originY: number })
+  | ({ mode: 'resize'; handle: ResizeHandle } & Selection & { pointerX: number; pointerY: number; origin: Rect })
+  | { mode: 'pan'; pointerX: number; pointerY: number; scrollLeft: number; scrollTop: number }
 
-type Selection = { type: 'frame' | 'element'; id: string }
-type DragState = Selection & { pointerX: number; pointerY: number; originX: number; originY: number }
 type PreviewViewport = 'desktop' | 'tablet' | 'mobile'
 type PreviewSource = 'design' | 'website'
 
@@ -73,51 +90,18 @@ function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function createDefaultDocument(): CanvasDocument {
-  return {
-    title: 'Untitled design',
-    frames: [{ id: 'frame-start', name: 'Desktop', x: 180, y: 120, width: 760, height: 540, background: '#ffffff' }],
-    elements: []
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isFrame(value: unknown): value is CanvasFrame {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
-    typeof value.x === 'number' && typeof value.y === 'number' && typeof value.width === 'number' &&
-    typeof value.height === 'number' && typeof value.background === 'string'
-}
-
-function isCanvasElement(value: unknown): value is CanvasElement {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.frameId === 'string' &&
-    (value.type === 'text' || value.type === 'rectangle' || value.type === 'button') &&
-    typeof value.name === 'string' && typeof value.x === 'number' && typeof value.y === 'number' &&
-    typeof value.width === 'number' && typeof value.height === 'number' && typeof value.text === 'string' &&
-    typeof value.color === 'string' && typeof value.background === 'string'
-}
-
-function loadDocument(key: string, title?: string): CanvasDocument {
+function loadLocalDocument(key: string, title?: string): CanvasDocument {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(key) ?? 'null')
-    if (!isRecord(saved) || typeof saved.title !== 'string' || !Array.isArray(saved.frames) || !Array.isArray(saved.elements)) {
-      return { ...createDefaultDocument(), title: title ?? 'Untitled design' }
-    }
-
-    const frames = saved.frames.filter(isFrame)
-    if (frames.length === 0) return { ...createDefaultDocument(), title: title ?? 'Untitled design' }
-    const frameIds = new Set(frames.map((frame) => frame.id))
-
-    return {
-      title: title ?? saved.title,
-      frames,
-      elements: saved.elements.filter(isCanvasElement).filter((element) => frameIds.has(element.frameId))
-    }
+    if (!saved) return createDefaultDocument(title ?? 'Untitled design')
+    return normalizeCanvasDocument(saved, title)
   } catch {
-    return { ...createDefaultDocument(), title: title ?? 'Untitled design' }
+    return createDefaultDocument(title ?? 'Untitled design')
   }
+}
+
+function getActivePage(document: CanvasDocument): CanvasPage {
+  return document.pages.find((page) => page.id === document.activePageId) ?? document.pages[0]
 }
 
 type CanvasEditorProps = {
@@ -125,41 +109,60 @@ type CanvasEditorProps = {
   projectTitle?: string
   insertComponent?: LibraryComponent | null
   colorTokens?: ColorToken[]
+  spacingTokens?: ScaleToken[]
+  radiusTokens?: ScaleToken[]
   onComponentInserted?: () => void
   onTitleChange?: (title: string) => void
   onSaveComponent?: (component: Omit<LibraryComponent, 'id'>) => void
 }
 
-function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, onComponentInserted, onTitleChange, onSaveComponent }: CanvasEditorProps = {}) {
+function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, spacingTokens, radiusTokens, onComponentInserted, onTitleChange, onSaveComponent }: CanvasEditorProps = {}) {
+  const storageProjectId = projectId ?? 'scratch'
   const documentStorageKey = projectId ? `frontwork.project.${projectId}.canvas.v1` : storageKey
   const websitePreviewStorageKey = projectId ? `frontwork.project.${projectId}.preview-url.v1` : 'frontwork.preview.url.v1'
   const developmentCommandStorageKey = projectId ? `frontwork.project.${projectId}.development-command.v1` : 'frontwork.development-command.v1'
-  const [canvas, setCanvas] = useState(() => {
-    const document = loadDocument(documentStorageKey, projectTitle)
-    return {
-      document,
-      selection: document.frames[0] ? { type: 'frame', id: document.frames[0].id } as Selection : null
-    }
+
+  const [history, setHistory] = useState<HistoryState<CanvasDocument>>(() => createHistory(loadLocalDocument(documentStorageKey, projectTitle)))
+  const [selection, setSelection] = useState<Selection | null>(() => {
+    const initialDoc = loadLocalDocument(documentStorageKey, projectTitle)
+    const firstFrame = getActivePage(initialDoc).frames[0]
+    return firstFrame ? { type: 'frame', id: firstFrame.id } : null
   })
   const [zoom, setZoom] = useState(0.8)
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
+  const [spacePressed, setSpacePressed] = useState(false)
   const [previewMode, setPreviewMode] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [previewSource, setPreviewSource] = useState<PreviewSource>('design')
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop')
   const [websitePreviewUrl, setWebsitePreviewUrl] = useState(() => loadWebsitePreviewUrl(websitePreviewStorageKey))
   const [websitePreviewInput, setWebsitePreviewInput] = useState(websitePreviewUrl)
   const [websitePreviewError, setWebsitePreviewError] = useState('')
   const [websitePreviewReload, setWebsitePreviewReload] = useState(0)
+  const [websiteCompareMode, setWebsiteCompareMode] = useState<'single' | 'split'>('single')
+  const [websiteRoute, setWebsiteRoute] = useState('/')
+  const [devLogs, setDevLogs] = useState<DevServerLogEntry[]>([])
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const [changeSet, setChangeSet] = useState<ChangeSetSummary>({ diffs: [], canRevert: false, externalChanges: [] })
+  const [diffModalOpen, setDiffModalOpen] = useState(false)
+  const [applyingDiff, setApplyingDiff] = useState(false)
+  const [diffFeedback, setDiffFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [developmentServerCommand, setDevelopmentServerCommand] = useState(() => loadDevelopmentCommand(developmentCommandStorageKey))
   const [developmentProject, setDevelopmentProject] = useState<DevelopmentProject | null>(null)
   const [developmentServerStatus, setDevelopmentServerStatus] = useState<DevelopmentServerStatus>({ state: 'idle', message: '' })
   const [choosingProject, setChoosingProject] = useState(false)
   const [startingServer, setStartingServer] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saved')
-  const { document, selection } = canvas
-  const { frames, elements } = document
+  const [recoverySnapshot, setRecoverySnapshot] = useState<RecoverySnapshot | null>(null)
+
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const document = history.present
+  const activePage = getActivePage(document)
+  const { frames, elements } = activePage
   const documentRef = useRef(document)
   documentRef.current = document
+
   const selectedFrame = selection?.type === 'frame'
     ? frames.find((frame) => frame.id === selection.id)
     : frames.find((frame) => frame.id === elements.find((element) => element.id === selection?.id)?.frameId)
@@ -168,6 +171,39 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
   const previewWidth = previewViewport === 'mobile' ? 390 : previewViewport === 'tablet' ? 768 : previewFrame?.width ?? 1024
   const surfaceWidth = Math.max(1400, ...frames.map((frame) => frame.x + frame.width + 160))
   const surfaceHeight = Math.max(1000, ...frames.map((frame) => frame.y + frame.height + 160))
+
+  const effectiveWebsiteUrl = (() => {
+    if (!websitePreviewUrl) return ''
+    if (!websiteRoute || websiteRoute === '/') return websitePreviewUrl
+    try {
+      const base = new URL(websitePreviewUrl)
+      return new URL(websiteRoute.startsWith('/') ? websiteRoute : `/${websiteRoute}`, base.origin).href
+    } catch {
+      return websitePreviewUrl
+    }
+  })()
+
+  // Hydrate document and check for crash recovery snapshot from filesystem storage when running in Electron.
+  useEffect(() => {
+    const storageBridge = window.frontwork?.storage
+    if (!storageBridge) return
+    let active = true
+    void Promise.all([
+      storageBridge.loadDocument(storageProjectId, projectTitle),
+      storageBridge.loadRecovery(storageProjectId)
+    ]).then(([diskDoc, snapshot]) => {
+      if (!active) return
+      setHistory(createHistory(diskDoc))
+      const firstFrame = getActivePage(diskDoc).frames[0]
+      setSelection(firstFrame ? { type: 'frame', id: firstFrame.id } : null)
+      if (snapshot && JSON.stringify(snapshot.document) !== JSON.stringify(diskDoc)) {
+        setRecoverySnapshot(snapshot)
+      } else {
+        setRecoverySnapshot(null)
+      }
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [storageProjectId])
 
   useEffect(() => {
     const bridge = window.frontwork
@@ -192,40 +228,125 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
     }
     const unsubscribe = bridge.onDevelopmentServerStatus(receiveStatus)
     void bridge.getDevelopmentServerStatus().then(receiveStatus).catch(() => undefined)
+
+    const unsubscribeLogs = bridge.onDevelopmentServerLogs?.((entries) => {
+      if (!mounted) return
+      setDevLogs((current) => [...current, ...entries].slice(-500))
+    })
+    void bridge.getDevelopmentServerLogs?.().then((initialLogs) => {
+      if (mounted && initialLogs) setDevLogs(initialLogs)
+    }).catch(() => undefined)
+
+    const unsubscribeExternal = bridge.liveCode?.onExternalChange((paths) => {
+      if (!mounted) return
+      setChangeSet((current) => ({ ...current, externalChanges: paths }))
+    })
+    void bridge.liveCode?.getChangeSet().then((summary) => {
+      if (mounted && summary) setChangeSet(summary)
+    }).catch(() => undefined)
+
     return () => {
       mounted = false
       unsubscribe()
+      unsubscribeLogs?.()
+      unsubscribeExternal?.()
     }
   }, [websitePreviewStorageKey])
 
+  // Debounced autosave to localStorage + Electron filesystem storage (and clear recovery on clean save).
   useEffect(() => {
     setSaveStatus('saving')
+    const storageBridge = window.frontwork?.storage
     const timeout = window.setTimeout(() => {
+      let localOk = true
       try {
         window.localStorage.setItem(documentStorageKey, JSON.stringify(document))
-        setSaveStatus('saved')
       } catch {
-        setSaveStatus('error')
+        localOk = false
+      }
+      if (storageBridge) {
+        void storageBridge.saveDocument(storageProjectId, document)
+          .then(() => storageBridge.clearRecovery(storageProjectId))
+          .then(() => setSaveStatus(localOk ? 'saved' : 'saved'))
+          .catch(() => setSaveStatus(localOk ? 'saved' : 'error'))
+      } else {
+        setSaveStatus(localOk ? 'saved' : 'error')
       }
     }, 350)
 
     return () => window.clearTimeout(timeout)
-  }, [document, documentStorageKey])
+  }, [document, documentStorageKey, storageProjectId])
 
+  // Flush document on unmount.
   useEffect(() => () => {
     try {
       window.localStorage.setItem(documentStorageKey, JSON.stringify(documentRef.current))
     } catch {
       // Local storage may be unavailable or full.
     }
-  }, [documentStorageKey])
+    const storageBridge = window.frontwork?.storage
+    if (storageBridge) {
+      void storageBridge.saveDocument(storageProjectId, documentRef.current).catch(() => undefined)
+    }
+  }, [documentStorageKey, storageProjectId])
 
-  function updateDocument(updater: (current: CanvasDocument) => CanvasDocument) {
-    setCanvas((current) => ({ ...current, document: updater(current.document) }))
+  function commitDocument(updater: (current: CanvasDocument) => CanvasDocument) {
+    setHistory((current) => pushHistory(current, updater(current.present)))
   }
 
-  function select(selection: Selection) {
-    setCanvas((current) => ({ ...current, selection }))
+  function liveUpdateDocument(updater: (current: CanvasDocument) => CanvasDocument) {
+    setHistory((current) => replacePresent(current, updater(current.present)))
+  }
+
+  function updateActivePage(updater: (page: CanvasPage) => CanvasPage, commit = true) {
+    const fn = commit ? commitDocument : liveUpdateDocument
+    fn((current) => ({
+      ...current,
+      pages: current.pages.map((page) => page.id === activePage.id ? updater(page) : page)
+    }))
+  }
+
+  function select(next: Selection | null) {
+    setSelection(next)
+  }
+
+  function undo() {
+    setHistory((current) => undoHistory(current))
+  }
+
+  function redo() {
+    setHistory((current) => redoHistory(current))
+  }
+
+  function addPage() {
+    const pageId = createId('page')
+    const newPage = createDefaultPage(pageId, `Page ${document.pages.length + 1}`)
+    newPage.frames[0].id = createId('frame')
+    commitDocument((current) => ({
+      ...current,
+      activePageId: pageId,
+      pages: [...current.pages, newPage]
+    }))
+    select({ type: 'frame', id: newPage.frames[0].id })
+  }
+
+  function selectPage(pageId: string) {
+    const target = document.pages.find((page) => page.id === pageId)
+    if (!target) return
+    liveUpdateDocument((current) => ({ ...current, activePageId: pageId }))
+    select(target.frames[0] ? { type: 'frame', id: target.frames[0].id } : null)
+  }
+
+  function deletePage(pageId: string) {
+    if (document.pages.length <= 1) return
+    const remaining = document.pages.filter((page) => page.id !== pageId)
+    const nextActive = pageId === document.activePageId ? remaining[0] : getActivePage(document)
+    commitDocument((current) => ({
+      ...current,
+      activePageId: nextActive.id,
+      pages: remaining
+    }))
+    select(nextActive.frames[0] ? { type: 'frame', id: nextActive.frames[0].id } : null)
   }
 
   function addFrame() {
@@ -239,30 +360,49 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
       height: 540,
       background: '#ffffff'
     }
-    updateDocument((current) => ({ ...current, frames: [...current.frames, frame] }))
+    updateActivePage((page) => ({ ...page, frames: [...page.frames, frame] }))
     select({ type: 'frame', id: frame.id })
   }
 
-  function addElement(type: CanvasElement['type']) {
+  function addElement(type: CanvasElement['type'], extra: Partial<CanvasElement> = {}) {
     const frame = selectedFrame ?? frames[0]
     if (!frame) return
     const count = elements.filter((element) => element.frameId === frame.id).length
-    const names = { text: 'Text', rectangle: 'Rectangle', button: 'Button' }
+    const names: Record<CanvasElement['type'], string> = { text: 'Text', rectangle: 'Rectangle', button: 'Button', image: 'Image' }
     const element: CanvasElement = {
       id: createId(type),
       frameId: frame.id,
       type,
-      name: `${names[type]} ${count + 1}`,
+      name: extra.name ?? `${names[type]} ${count + 1}`,
       x: 64 + count * 24,
       y: 64 + count * 24,
-      width: type === 'text' ? 220 : type === 'button' ? 150 : 180,
-      height: type === 'text' ? 48 : type === 'button' ? 44 : 120,
+      width: type === 'text' ? 220 : type === 'button' ? 150 : type === 'image' ? 260 : 180,
+      height: type === 'text' ? 48 : type === 'button' ? 44 : type === 'image' ? 180 : 120,
       text: type === 'text' ? 'Add your text' : type === 'button' ? 'Button' : '',
       color: type === 'button' ? '#ffffff' : '#292735',
-      background: type === 'button' ? '#6f5be8' : type === 'rectangle' ? '#eeeaff' : 'transparent'
+      background: type === 'button' ? '#6f5be8' : type === 'rectangle' ? '#eeeaff' : type === 'image' ? '#f0eef7' : 'transparent',
+      opacity: 1,
+      visible: true,
+      locked: false,
+      ...extra
     }
-    updateDocument((current) => ({ ...current, elements: [...current.elements, element] }))
+    updateActivePage((page) => ({ ...page, elements: [...page.elements, element] }))
     select({ type: 'element', id: element.id })
+  }
+
+  async function addImageElement() {
+    const storageBridge = window.frontwork?.storage
+    if (storageBridge) {
+      try {
+        const asset = await storageBridge.importImage(storageProjectId)
+        if (!asset) return
+        addElement('image', { name: asset.name, imageUrl: asset.url, imageFit: 'cover' })
+        return
+      } catch {
+        // Fall through to placeholder if native picker fails.
+      }
+    }
+    addElement('image', { imageFit: 'cover' })
   }
 
   useEffect(() => {
@@ -273,91 +413,271 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
     const element: CanvasElement = {
       ...insertComponent,
       id: createId(insertComponent.type),
+      componentId: insertComponent.id,
       frameId: frame.id,
       name: insertComponent.name,
       x: 64 + count * 24,
-      y: 64 + count * 24
+      y: 64 + count * 24,
+      opacity: 1,
+      visible: true,
+      locked: false
     }
-    updateDocument((current) => ({ ...current, elements: [...current.elements, element] }))
+    updateActivePage((page) => ({ ...page, elements: [...page.elements, element] }))
     select({ type: 'element', id: element.id })
     onComponentInserted?.()
   }, [insertComponent])
 
+  function duplicateSelection() {
+    if (!selection || selection.type !== 'element' || !selectedElement) return
+    const copy: CanvasElement = {
+      ...selectedElement,
+      id: createId(selectedElement.type),
+      name: `${selectedElement.name} copy`,
+      x: selectedElement.x + 20,
+      y: selectedElement.y + 20
+    }
+    updateActivePage((page) => ({ ...page, elements: [...page.elements, copy] }))
+    select({ type: 'element', id: copy.id })
+  }
+
   function deleteSelection() {
     if (!selection) return
     if (selection.type === 'element') {
-      updateDocument((current) => ({ ...current, elements: current.elements.filter((element) => element.id !== selection.id) }))
-      setCanvas((current) => ({ ...current, selection: selectedFrame ? { type: 'frame', id: selectedFrame.id } : null }))
+      updateActivePage((page) => ({ ...page, elements: page.elements.filter((element) => element.id !== selection.id) }))
+      select(selectedFrame ? { type: 'frame', id: selectedFrame.id } : null)
       return
     }
     if (frames.length <= 1) return
 
     const remainingFrame = frames.find((frame) => frame.id !== selection.id)
-    updateDocument((current) => ({
-      ...current,
-      frames: current.frames.filter((frame) => frame.id !== selection.id),
-      elements: current.elements.filter((element) => element.frameId !== selection.id)
+    updateActivePage((page) => ({
+      ...page,
+      frames: page.frames.filter((frame) => frame.id !== selection.id),
+      elements: page.elements.filter((element) => element.frameId !== selection.id)
     }))
-    setCanvas((current) => ({ ...current, selection: remainingFrame ? { type: 'frame', id: remainingFrame.id } : null }))
+    select(remainingFrame ? { type: 'frame', id: remainingFrame.id } : null)
   }
 
+  function moveElementOrder(id: string, direction: 'up' | 'down') {
+    const target = elements.find((el) => el.id === id)
+    if (!target) return
+    const siblings = elements.filter((el) => el.frameId === target.frameId)
+    const siblingIndex = siblings.findIndex((el) => el.id === id)
+    const swapIndex = direction === 'up' ? siblingIndex + 1 : siblingIndex - 1
+    if (swapIndex < 0 || swapIndex >= siblings.length) return
+
+    const swapId = siblings[swapIndex].id
+    const idxA = elements.findIndex((el) => el.id === id)
+    const idxB = elements.findIndex((el) => el.id === swapId)
+    const reordered = [...elements]
+    ;[reordered[idxA], reordered[idxB]] = [reordered[idxB], reordered[idxA]]
+    updateActivePage((page) => ({ ...page, elements: reordered }))
+  }
+
+  // Keyboard shortcuts: Undo/Redo, Duplicate, Nudge, Delete, Space-pan, Zoom reset.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target
-      if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+      const isEditingText = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      if (isEditingText) return
+
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) redo()
+        else undo()
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'y') {
+        event.preventDefault()
+        redo()
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        duplicateSelection()
+        return
+      }
+      if (mod && event.key === '0') {
+        event.preventDefault()
+        setZoom(1)
+        return
+      }
+      if (event.code === 'Space' && !event.repeat) {
+        setSpacePressed(true)
+        return
+      }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         deleteSelection()
+        return
+      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key) && selectedElement && !selectedElement.locked) {
+        event.preventDefault()
+        const step = event.shiftKey ? 10 : 1
+        const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
+        const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
+        updateElement(selectedElement.id, {
+          x: Math.max(0, selectedElement.x + dx),
+          y: Math.max(0, selectedElement.y + dy)
+        })
       }
     }
 
+    function handleKeyUp(event: KeyboardEvent) {
+      if (event.code === 'Space') setSpacePressed(false)
+    }
+
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+    }
   })
 
-  function startDrag(event: ReactPointerEvent<HTMLElement>, target: Selection, x: number, y: number) {
+  function startMoveDrag(event: ReactPointerEvent<HTMLElement>, target: Selection, x: number, y: number) {
+    if (event.button !== 0 || spacePressed) return
+    if (target.type === 'element') {
+      const el = elements.find((item) => item.id === target.id)
+      if (el?.locked) {
+        select(target)
+        return
+      }
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    select(target)
+    // Snapshot the pre-drag document once so pointermove updates live without flooding undo history.
+    setHistory((current) => pushHistory(current, { ...current.present }))
+    setDrag({ mode: 'move', ...target, pointerX: event.clientX, pointerY: event.clientY, originX: x, originY: y })
+  }
+
+  function startResizeDrag(event: ReactPointerEvent<HTMLElement>, target: Selection, handle: ResizeHandle, origin: Rect) {
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     select(target)
-    setDrag({ ...target, pointerX: event.clientX, pointerY: event.clientY, originX: x, originY: y })
+    setHistory((current) => pushHistory(current, { ...current.present }))
+    setDrag({ mode: 'resize', handle, ...target, pointerX: event.clientX, pointerY: event.clientY, origin })
   }
 
-  function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!drag) return
-    const x = Math.max(0, Math.round(drag.originX + (event.clientX - drag.pointerX) / zoom))
-    const y = Math.max(0, Math.round(drag.originY + (event.clientY - drag.pointerY) / zoom))
-    if (drag.type === 'frame') {
-      updateDocument((current) => ({
-        ...current,
-        frames: current.frames.map((frame) => frame.id === drag.id ? { ...frame, x, y } : frame)
-      }))
-    } else {
-      updateDocument((current) => ({
-        ...current,
-        elements: current.elements.map((element) => element.id === drag.id ? { ...element, x, y } : element)
-      }))
+  function startViewportPan(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.button === 1 || (event.button === 0 && spacePressed)) && viewportRef.current) {
+      event.preventDefault()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setDrag({
+        mode: 'pan',
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        scrollLeft: viewportRef.current.scrollLeft,
+        scrollTop: viewportRef.current.scrollTop
+      })
     }
   }
 
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!drag) return
+    if (drag.mode === 'pan') {
+      if (viewportRef.current) {
+        viewportRef.current.scrollLeft = drag.scrollLeft - (event.clientX - drag.pointerX)
+        viewportRef.current.scrollTop = drag.scrollTop - (event.clientY - drag.pointerY)
+      }
+      return
+    }
+
+    const dx = (event.clientX - drag.pointerX) / zoom
+    const dy = (event.clientY - drag.pointerY) / zoom
+
+    if (drag.mode === 'move') {
+      const rawX = Math.max(0, Math.round(drag.originX + dx))
+      const rawY = Math.max(0, Math.round(drag.originY + dy))
+      if (drag.type === 'frame') {
+        updateActivePage((page) => ({
+          ...page,
+          frames: page.frames.map((frame) => frame.id === drag.id ? { ...frame, x: rawX, y: rawY } : frame)
+        }), false)
+      } else {
+        const currentEl = elements.find((el) => el.id === drag.id)
+        if (!currentEl) return
+        const siblings = elements
+          .filter((el) => el.frameId === currentEl.frameId && el.id !== currentEl.id && el.visible !== false)
+          .map((el) => ({ x: el.x, y: el.y, width: el.width, height: el.height }))
+        const snapped = computeSnapPosition(
+          { x: rawX, y: rawY, width: currentEl.width, height: currentEl.height },
+          siblings
+        )
+        setSnapGuides(snapped.guides)
+        updateActivePage((page) => ({
+          ...page,
+          elements: page.elements.map((element) => element.id === drag.id ? { ...element, x: snapped.x, y: snapped.y } : element)
+        }), false)
+      }
+      return
+    }
+
+    if (drag.mode === 'resize') {
+      const resized = computeResizedBounds(drag.origin, drag.handle, dx, dy, {
+        minWidth: drag.type === 'frame' ? 160 : 24,
+        minHeight: drag.type === 'frame' ? 120 : 20,
+        preserveAspect: event.shiftKey
+      })
+      if (drag.type === 'frame') {
+        updateActivePage((page) => ({
+          ...page,
+          frames: page.frames.map((frame) => frame.id === drag.id ? { ...frame, ...resized } : frame)
+        }), false)
+      } else {
+        updateActivePage((page) => ({
+          ...page,
+          elements: page.elements.map((element) => element.id === drag.id ? { ...element, ...resized } : element)
+        }), false)
+      }
+    }
+  }
+
+  function endPointerInteraction() {
+    if (drag) {
+      setDrag(null)
+      setSnapGuides([])
+    }
+  }
+
+  function handleWheelZoom(event: ReactWheelEvent<HTMLDivElement>) {
+    if (!event.ctrlKey && !event.metaKey) return
+    event.preventDefault()
+    const delta = event.deltaY < 0 ? 0.1 : -0.1
+    setZoom((current) => Math.min(2, Math.max(0.3, Math.round((current + delta) * 10) / 10)))
+  }
+
   function updateFrame(id: string, changes: Partial<CanvasFrame>) {
-    updateDocument((current) => ({
-      ...current,
-      frames: current.frames.map((frame) => frame.id === id ? { ...frame, ...changes } : frame)
+    updateActivePage((page) => ({
+      ...page,
+      frames: page.frames.map((frame) => frame.id === id ? { ...frame, ...changes } : frame)
     }))
   }
 
   function updateElement(id: string, changes: Partial<CanvasElement>) {
-    updateDocument((current) => ({
-      ...current,
-      elements: current.elements.map((element) => element.id === id ? { ...element, ...changes } : element)
+    updateActivePage((page) => ({
+      ...page,
+      elements: page.elements.map((element) => element.id === id ? { ...element, ...changes } : element)
     }))
   }
 
-  function updateDimension(value: string, update: (value: number) => void) {
-    const dimension = Number(value)
-    if (Number.isFinite(dimension) && dimension > 0) update(Math.round(dimension))
+  function restoreRecoverySnapshot() {
+    if (!recoverySnapshot) return
+    setHistory(createHistory(recoverySnapshot.document))
+    const firstFrame = getActivePage(recoverySnapshot.document).frames[0]
+    select(firstFrame ? { type: 'frame', id: firstFrame.id } : null)
+    setRecoverySnapshot(null)
+    void window.frontwork?.storage?.clearRecovery(storageProjectId).catch(() => undefined)
+  }
+
+  function dismissRecoverySnapshot() {
+    setRecoverySnapshot(null)
+    void window.frontwork?.storage?.clearRecovery(storageProjectId).catch(() => undefined)
   }
 
   function loadWebsitePreview(event: FormEvent<HTMLFormElement>) {
@@ -430,6 +750,45 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
     }
   }
 
+  async function handleApplyDiffs() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    setApplyingDiff(true)
+    setDiffFeedback(null)
+    try {
+      const result = await liveCode.applyChangeSet()
+      setDiffFeedback({ type: result.ok ? 'success' : 'error', message: result.message })
+      const updated = await liveCode.getChangeSet()
+      setChangeSet(updated)
+      if (result.ok) setWebsitePreviewReload((current) => current + 1)
+    } finally {
+      setApplyingDiff(false)
+    }
+  }
+
+  async function handleDiscardDiffs() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    const updated = await liveCode.discardChangeSet()
+    setChangeSet(updated)
+    setDiffFeedback(null)
+  }
+
+  async function handleRevertLastApply() {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    setApplyingDiff(true)
+    try {
+      const result = await liveCode.revertLastApply()
+      setDiffFeedback({ type: result.ok ? 'success' : 'error', message: result.message })
+      const updated = await liveCode.getChangeSet()
+      setChangeSet(updated)
+      if (result.ok) setWebsitePreviewReload((current) => current + 1)
+    } finally {
+      setApplyingDiff(false)
+    }
+  }
+
   return (
     <section className="canvas-editor" aria-label="Canvas editor">
       <header className="canvas-toolbar">
@@ -440,7 +799,7 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
             value={document.title}
             onChange={(event) => {
               const title = event.target.value
-              updateDocument((current) => ({ ...current, title }))
+              commitDocument((current) => ({ ...current, title }))
               onTitleChange?.(title)
             }}
           />
@@ -449,55 +808,86 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
             {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : 'Saved locally'}
           </span>
         </div>
+
         <div className="canvas-tools" aria-label="Add to canvas">
           <button className="canvas-action-button" onClick={addFrame} title="Add frame"><span>▣</span> Frame</button>
           <button className="canvas-action-button" onClick={() => addElement('text')} title="Add text"><span>T</span> Text</button>
           <button className="canvas-action-button" onClick={() => addElement('rectangle')} title="Add rectangle"><span>□</span> Shape</button>
           <button className="canvas-action-button" onClick={() => addElement('button')} title="Add button"><span>▰</span> Button</button>
+          <button className="canvas-action-button" onClick={() => void addImageElement()} title="Add image"><span>◪</span> Image</button>
+          <span className="toolbar-divider" aria-hidden="true" />
+          <button className="canvas-action-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo(history)} onClick={undo}><span>↶</span></button>
+          <button className="canvas-action-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history)} onClick={redo}><span>↷</span></button>
         </div>
-        <button
-          className="canvas-action-button preview-mode-button"
-          aria-label={previewMode ? 'Edit design' : 'Preview design'}
-          aria-pressed={previewMode}
-          onClick={() => setPreviewMode((current) => !current)}
-        >
-          <span aria-hidden="true">{previewMode ? '▧' : '▶'}</span>{previewMode ? 'Edit design' : 'Preview'}
-        </button>
+
+        <div className="canvas-toolbar-right">
+          <button
+            className="canvas-action-button"
+            aria-label="Export code"
+            title="Export React + Tailwind code"
+            onClick={() => setExportOpen(true)}
+          >
+            <span aria-hidden="true">⇪</span> Export
+          </button>
+          <button
+            className="canvas-action-button preview-mode-button"
+            aria-label={previewMode ? 'Edit design' : 'Preview design'}
+            aria-pressed={previewMode}
+            onClick={() => setPreviewMode((current) => !current)}
+          >
+            <span aria-hidden="true">{previewMode ? '▧' : '▶'}</span>{previewMode ? 'Edit design' : 'Preview'}
+          </button>
+        </div>
+
         <div className="canvas-zoom-controls" aria-label="Canvas zoom controls">
-          <button aria-label="Zoom out" onClick={() => setZoom((current) => Math.max(0.4, Math.round((current - 0.1) * 10) / 10))}>−</button>
+          <button aria-label="Zoom out" onClick={() => setZoom((current) => Math.max(0.3, Math.round((current - 0.1) * 10) / 10))}>−</button>
           <span>{Math.round(zoom * 100)}%</span>
-          <button aria-label="Zoom in" onClick={() => setZoom((current) => Math.min(1.4, Math.round((current + 0.1) * 10) / 10))}>＋</button>
+          <button aria-label="Zoom in" onClick={() => setZoom((current) => Math.min(2, Math.round((current + 0.1) * 10) / 10))}>＋</button>
         </div>
       </header>
 
-      <div className="canvas-workspace-grid">
-        <aside className="canvas-panel canvas-layers-panel" aria-label="Layers">
-          <div className="canvas-panel-heading"><span>Layers</span><button aria-label="Add frame" onClick={addFrame}>＋</button></div>
-          <div className="canvas-layer-list">
-            {frames.map((frame) => (
-              <div className="canvas-layer-group" key={frame.id}>
-                <button
-                  className={`canvas-layer-row frame-layer${selection?.type === 'frame' && selection.id === frame.id ? ' selected' : ''}`}
-                  onClick={() => select({ type: 'frame', id: frame.id })}
-                >
-                  <span aria-hidden="true">▱</span><span>{frame.name}</span>
-                </button>
-                {elements.filter((element) => element.frameId === frame.id).map((element) => (
-                  <button
-                    className={`canvas-layer-row element-layer${selection?.type === 'element' && selection.id === element.id ? ' selected' : ''}`}
-                    key={element.id}
-                    onClick={() => select({ type: 'element', id: element.id })}
-                  >
-                    <span aria-hidden="true">{element.type === 'text' ? 'T' : element.type === 'button' ? '▰' : '□'}</span>
-                    <span>{element.name}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
+      {recoverySnapshot && (
+        <div className="recovery-banner" role="alert">
+          <span>An unsaved recovery snapshot from {new Date(recoverySnapshot.savedAt).toLocaleTimeString()} is available.</span>
+          <div className="recovery-banner-actions">
+            <button onClick={restoreRecoverySnapshot}>Restore snapshot</button>
+            <button onClick={dismissRecoverySnapshot}>Dismiss</button>
           </div>
-        </aside>
+        </div>
+      )}
 
-        <div className="canvas-viewport">
+      <div className="canvas-workspace-grid">
+        <LayersPanel
+          pages={document.pages}
+          activePageId={activePage.id}
+          frames={frames}
+          elements={elements}
+          selection={selection}
+          onSelectPage={selectPage}
+          onAddPage={addPage}
+          onDeletePage={deletePage}
+          onSelect={select}
+          onAddFrame={addFrame}
+          onToggleElementVisibility={(id) => {
+            const el = elements.find((item) => item.id === id)
+            if (el) updateElement(id, { visible: el.visible === false })
+          }}
+          onToggleElementLock={(id) => {
+            const el = elements.find((item) => item.id === id)
+            if (el) updateElement(id, { locked: !el.locked })
+          }}
+          onMoveElementOrder={moveElementOrder}
+        />
+
+        <div
+          ref={viewportRef}
+          className={`canvas-viewport${spacePressed ? ' is-panning' : ''}`}
+          onWheel={handleWheelZoom}
+          onPointerDown={startViewportPan}
+          onPointerMove={drag?.mode === 'pan' ? handlePointerMove : undefined}
+          onPointerUp={drag?.mode === 'pan' ? endPointerInteraction : undefined}
+          onPointerCancel={drag?.mode === 'pan' ? endPointerInteraction : undefined}
+        >
           {previewMode ? (
             <section className={`preview-workspace${previewSource === 'website' ? ' website-preview-workspace' : ''}`} aria-label={previewSource === 'design' ? 'Live design preview' : 'Local website preview'}>
               <div className="preview-controls">
@@ -564,46 +954,160 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
                 </div>}
               </div>
               {previewSource === 'design' ? <div className="preview-viewport">
-                  {previewFrame && <article
-                    className="preview-page"
-                    aria-label={`Live preview page: ${previewFrame.name}`}
-                    style={{ width: previewWidth, height: previewFrame.height, backgroundColor: previewFrame.background }}
-                  >
-                    {elements.filter((element) => element.frameId === previewFrame.id).map((element) => {
-                      const layerStyle = {
-                        left: element.x,
-                        top: element.y,
-                        width: element.width,
-                        height: element.height,
-                        color: element.color,
-                        backgroundColor: element.type === 'text' ? 'transparent' : element.background
-                      }
-                      if (element.type === 'button') {
-                        return <button type="button" className="preview-layer preview-button" key={element.id} style={layerStyle}>{element.text}</button>
-                      }
-                      return <div
-                        className={`preview-layer preview-${element.type}`}
-                        key={element.id}
-                        style={layerStyle}
-                        aria-hidden={element.type === 'rectangle'}
+                  {previewFrame && (() => {
+                    const isFlex = previewFrame.layoutMode === 'flex-row' || previewFrame.layoutMode === 'flex-col'
+                    const resolvedFrameBg = resolveColorToken(previewFrame.backgroundTokenId, previewFrame.background, colorTokens)
+                    return (
+                      <article
+                        className="preview-page"
+                        aria-label={`Live preview page: ${previewFrame.name}`}
+                        style={{
+                          width: previewWidth,
+                          minHeight: previewFrame.height,
+                          height: isFlex ? 'auto' : previewFrame.height,
+                          backgroundColor: resolvedFrameBg,
+                          ...getFrameContentStyle(previewFrame)
+                        }}
                       >
-                        {element.type === 'text' ? element.text : null}
-                      </div>
-                    })}
-                  </article>}
+                        {elements.filter((element) => element.frameId === previewFrame.id && element.visible !== false).map((element) => {
+                          const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
+                          const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
+                          const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
+                          const layerStyle: CSSProperties = {
+                            position: isFlex ? 'relative' : 'absolute',
+                            left: isFlex ? undefined : element.x,
+                            top: isFlex ? undefined : element.y,
+                            width: element.width,
+                            height: element.height,
+                            maxWidth: isFlex ? '100%' : undefined,
+                            color: resolvedColor,
+                            opacity: element.opacity ?? 1,
+                            fontSize: element.fontSize,
+                            fontWeight: element.fontWeight,
+                            textAlign: element.textAlign,
+                            borderRadius: resolvedRadius,
+                            boxShadow: getShadowCss(element.shadow),
+                            backgroundColor: element.type === 'text' ? 'transparent' : resolvedFill,
+                            cursor: element.linkFrameId ? 'pointer' : undefined
+                          }
+                          const handlePrototypeClick = element.linkFrameId
+                            ? () => select({ type: 'frame', id: element.linkFrameId! })
+                            : undefined
+
+                          if (element.type === 'button') {
+                            return <button type="button" className="preview-layer preview-button" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
+                          }
+                          if (element.type === 'image') {
+                            return (
+                              <div className="preview-layer preview-image" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>
+                                {element.imageUrl ? <img src={element.imageUrl} alt={element.name} style={{ objectFit: element.imageFit ?? 'cover' }} /> : <span>Image</span>}
+                              </div>
+                            )
+                          }
+                          return <div
+                            className={`preview-layer preview-${element.type}`}
+                            key={element.id}
+                            style={layerStyle}
+                            aria-hidden={element.type === 'rectangle' && !element.linkFrameId}
+                            onClick={handlePrototypeClick}
+                          >
+                            {element.type === 'text' ? element.text : null}
+                          </div>
+                        })}
+                      </article>
+                    )
+                  })()}
                 </div> : <div className="website-preview-content">
                   {websitePreviewError && <p className="website-preview-error" role="alert">{websitePreviewError}</p>}
-                  {websitePreviewUrl ? <iframe
-                    key={`${websitePreviewUrl}-${websitePreviewReload}`}
-                    className="website-preview-frame"
-                    title="Local website live preview"
-                    src={websitePreviewUrl}
-                    sandbox="allow-forms allow-scripts allow-same-origin"
-                    referrerPolicy="no-referrer"
-                  /> : <div className="website-preview-empty">
+                  {websitePreviewUrl && (
+                    <div className="live-code-bar">
+                      <label className="live-route-field">
+                        <span>Route</span>
+                        <input
+                          aria-label="Preview route"
+                          value={websiteRoute}
+                          onChange={(event) => setWebsiteRoute(event.target.value)}
+                          placeholder="/"
+                        />
+                      </label>
+                      <div className="preview-viewport-buttons" role="toolbar" aria-label="Website comparison layout">
+                        <button type="button" aria-pressed={websiteCompareMode === 'single'} onClick={() => setWebsiteCompareMode('single')}>Single</button>
+                        <button type="button" aria-pressed={websiteCompareMode === 'split'} onClick={() => setWebsiteCompareMode('split')}>Desktop + Mobile</button>
+                      </div>
+                      <div className="live-code-actions">
+                        <button type="button" className="live-pill-button" onClick={() => setConsoleOpen((open) => !open)}>
+                          Console ({devLogs.length})
+                        </button>
+                        {(changeSet.diffs.length > 0 || changeSet.canRevert || changeSet.externalChanges.length > 0) && (
+                          <button type="button" className="live-pill-button is-accent" onClick={() => setDiffModalOpen(true)}>
+                            Review diff ({changeSet.diffs.length})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {changeSet.externalChanges.length > 0 && (
+                    <div className="diff-conflict-banner" role="status">
+                      External file changes detected: {changeSet.externalChanges.slice(0, 3).join(', ')}
+                    </div>
+                  )}
+                  {effectiveWebsiteUrl ? (
+                    websiteCompareMode === 'split' ? (
+                      <div className="website-split-grid">
+                        <div className="website-split-pane">
+                          <div className="website-split-label">Desktop · {websiteRoute || '/'}</div>
+                          <iframe
+                            key={`desktop-${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                            className="website-preview-frame"
+                            title="Local website live preview"
+                            src={effectiveWebsiteUrl}
+                            sandbox="allow-forms allow-scripts allow-same-origin"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                        <div className="website-split-pane website-split-mobile">
+                          <div className="website-split-label">Mobile (390px) · {websiteRoute || '/'}</div>
+                          <iframe
+                            key={`mobile-${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                            className="website-preview-frame"
+                            title="Mobile website live preview"
+                            src={effectiveWebsiteUrl}
+                            sandbox="allow-forms allow-scripts allow-same-origin"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <iframe
+                        key={`${effectiveWebsiteUrl}-${websitePreviewReload}`}
+                        className="website-preview-frame"
+                        title="Local website live preview"
+                        src={effectiveWebsiteUrl}
+                        sandbox="allow-forms allow-scripts allow-same-origin"
+                        referrerPolicy="no-referrer"
+                      />
+                    )
+                  ) : <div className="website-preview-empty">
                     <h2>Preview a local website</h2>
                     <p>Start your development server, then enter its localhost address above.</p>
                   </div>}
+                  {consoleOpen && (
+                    <section className="dev-console-drawer" aria-label="Development server console">
+                      <header className="dev-console-header">
+                        <span>Server output</span>
+                        <button type="button" className="layer-mini-button" onClick={() => setDevLogs([])} title="Clear logs">Clear</button>
+                      </header>
+                      <div className="dev-console-lines">
+                        {devLogs.length === 0 ? (
+                          <div className="dev-console-empty">No server output captured yet.</div>
+                        ) : devLogs.map((entry, idx) => (
+                          <div key={`${entry.timestamp}-${idx}`} className={`dev-console-line${entry.stream === 'stderr' ? ' is-stderr' : ''}`}>
+                            {entry.line}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>}
             </section>
           ) : (
@@ -611,124 +1115,167 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
               <div
                 className="canvas-world"
                 style={{ width: surfaceWidth, height: surfaceHeight, transform: `scale(${zoom})` }}
-                onPointerMove={moveDrag}
-                onPointerUp={() => setDrag(null)}
-                onPointerCancel={() => setDrag(null)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endPointerInteraction}
+                onPointerCancel={endPointerInteraction}
               >
-                {frames.map((frame) => (
-                  <article
-                    className={`canvas-frame${selection?.type === 'frame' && selection.id === frame.id ? ' selected' : ''}`}
-                    key={frame.id}
-                    style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height, backgroundColor: frame.background }}
-                    aria-label={`${frame.name} frame`}
-                  >
-                    <header
-                      className="canvas-frame-header"
-                      onPointerDown={(event) => startDrag(event, { type: 'frame', id: frame.id }, frame.x, frame.y)}
+                {frames.map((frame) => {
+                  const isFrameSelected = selection?.type === 'frame' && selection.id === frame.id
+                  const isFlex = frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col'
+                  const resolvedFrameBg = resolveColorToken(frame.backgroundTokenId, frame.background, colorTokens)
+                  const frameElements = elements.filter((element) => element.frameId === frame.id && element.visible !== false)
+                  const showGuidesForFrame = !isFlex && drag?.mode === 'move' && drag.type === 'element' && selectedFrame?.id === frame.id
+
+                  return (
+                    <article
+                      className={`canvas-frame${isFrameSelected ? ' selected' : ''}`}
+                      key={frame.id}
+                      style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height, backgroundColor: resolvedFrameBg }}
+                      aria-label={`${frame.name} frame`}
                     >
-                      <span>{frame.name}</span><small>{frame.width} × {frame.height}</small>
-                    </header>
-                    <div className="canvas-frame-content" onPointerDown={() => select({ type: 'frame', id: frame.id })}>
-                      {elements.filter((element) => element.frameId === frame.id).map((element) => (
-                        <div
-                          className={`canvas-object object-${element.type}${selection?.type === 'element' && selection.id === element.id ? ' is-selected' : ''}`}
-                          key={element.id}
-                          style={{
-                            left: element.x,
-                            top: element.y,
-                            width: element.width,
-                            height: element.height,
-                            color: element.color,
-                            backgroundColor: element.background
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${element.name}, select and drag`}
-                          onPointerDown={(event) => startDrag(event, { type: 'element', id: element.id }, element.x, element.y)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') select({ type: 'element', id: element.id })
-                          }}
-                        >
-                          {element.type === 'rectangle' ? null : element.text}
-                        </div>
+                      <header
+                        className="canvas-frame-header"
+                        onPointerDown={(event) => startMoveDrag(event, { type: 'frame', id: frame.id }, frame.x, frame.y)}
+                      >
+                        <span>{frame.name}</span><small>{frame.width} × {frame.height}{isFlex ? ' · Auto-layout' : ''}</small>
+                      </header>
+                      <div
+                        className="canvas-frame-content"
+                        style={getFrameContentStyle(frame)}
+                        onPointerDown={() => select({ type: 'frame', id: frame.id })}
+                      >
+                        {frameElements.map((element) => {
+                          const isElSelected = selection?.type === 'element' && selection.id === element.id
+                          const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
+                          const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
+                          const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
+                          return (
+                            <div
+                              className={`canvas-object object-${element.type}${isElSelected ? ' is-selected' : ''}${element.locked ? ' is-locked' : ''}`}
+                              key={element.id}
+                              style={{
+                                position: isFlex ? 'relative' : 'absolute',
+                                left: isFlex ? undefined : element.x,
+                                top: isFlex ? undefined : element.y,
+                                width: element.width,
+                                height: element.height,
+                                color: resolvedColor,
+                                opacity: element.opacity ?? 1,
+                                fontSize: element.fontSize,
+                                fontWeight: element.fontWeight,
+                                textAlign: element.textAlign,
+                                borderRadius: resolvedRadius,
+                                boxShadow: getShadowCss(element.shadow),
+                                backgroundColor: resolvedFill
+                              }}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`${element.name}, select and drag`}
+                              onPointerDown={(event) => startMoveDrag(event, { type: 'element', id: element.id }, element.x, element.y)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter' || event.key === ' ') select({ type: 'element', id: element.id })
+                              }}
+                            >
+                              {element.type === 'image' ? (
+                                element.imageUrl ? (
+                                  <img
+                                    className="canvas-image-content"
+                                    src={element.imageUrl}
+                                    alt={element.name}
+                                    draggable={false}
+                                    style={{ objectFit: element.imageFit ?? 'cover' }}
+                                  />
+                                ) : (
+                                  <span className="canvas-image-placeholder">◪ Image</span>
+                                )
+                              ) : element.type === 'rectangle' ? null : element.text}
+
+                              {isElSelected && !element.locked && RESIZE_HANDLES.map((handle) => (
+                                <span
+                                  key={handle}
+                                  className={`resize-handle handle-${handle}`}
+                                  role="presentation"
+                                  aria-label={`Resize ${element.name} ${handle}`}
+                                  onPointerDown={(event) => startResizeDrag(event, { type: 'element', id: element.id }, handle, {
+                                    x: element.x,
+                                    y: element.y,
+                                    width: element.width,
+                                    height: element.height
+                                  })}
+                                />
+                              ))}
+                            </div>
+                          )
+                        })}
+
+                        {showGuidesForFrame && snapGuides.map((guide, index) => (
+                          <div
+                            key={`${guide.orientation}-${guide.position}-${index}`}
+                            className={`snap-guide snap-guide-${guide.orientation}`}
+                            style={guide.orientation === 'vertical' ? { left: guide.position } : { top: guide.position }}
+                          />
+                        ))}
+                      </div>
+
+                      {isFrameSelected && RESIZE_HANDLES.map((handle) => (
+                        <span
+                          key={handle}
+                          className={`resize-handle handle-${handle}`}
+                          role="presentation"
+                          aria-label={`Resize ${frame.name} ${handle}`}
+                          onPointerDown={(event) => startResizeDrag(event, { type: 'frame', id: frame.id }, handle, {
+                            x: frame.x,
+                            y: frame.y,
+                            width: frame.width,
+                            height: frame.height
+                          })}
+                        />
                       ))}
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  )
+                })}
               </div>
             </div>
           )}
         </div>
 
-        <aside className="canvas-panel canvas-inspector-panel" aria-label="Properties">
-          <div className="canvas-panel-heading"><span>Properties</span></div>
-          {selectedElement ? (
-            <div className="canvas-inspector-fields">
-              <div className="canvas-selection-label"><span className="canvas-property-icon">{selectedElement.type === 'text' ? 'T' : selectedElement.type === 'button' ? '▰' : '□'}</span>{selectedElement.name}</div>
-              {selectedElement.type !== 'rectangle' && (
-                <label className="canvas-field canvas-field-stack">
-                  <span>Text</span>
-                  <textarea value={selectedElement.text} onChange={(event) => updateElement(selectedElement.id, { text: event.target.value })} rows={3} />
-                </label>
-              )}
-              {colorTokens && colorTokens.length > 0 && <label className="canvas-field">
-                <span>{selectedElement.type === 'text' ? 'Apply color token to text' : 'Apply color token to fill'}</span>
-                <select aria-label={selectedElement.type === 'text' ? 'Apply color token to text' : 'Apply color token to fill'} value="" onChange={(event) => {
-                  const token = colorTokens.find((item) => item.id === event.target.value)
-                  if (token) updateElement(selectedElement.id, selectedElement.type === 'text' ? { color: token.value } : { background: token.value })
-                }}>
-                  <option value="">Choose a token</option>
-                  {colorTokens.map((token) => <option value={token.id} key={token.id}>{token.name}</option>)}
-                </select>
-              </label>}
-              <div className="canvas-field-grid">
-                <label className="canvas-field"><span>Width</span><input type="number" min="1" value={selectedElement.width} onChange={(event) => updateDimension(event.target.value, (width) => updateElement(selectedElement.id, { width }))} /></label>
-                <label className="canvas-field"><span>Height</span><input type="number" min="1" value={selectedElement.height} onChange={(event) => updateDimension(event.target.value, (height) => updateElement(selectedElement.id, { height }))} /></label>
-              </div>
-              <label className="canvas-field canvas-color-field"><span>Text color</span><input type="color" value={selectedElement.color} onChange={(event) => updateElement(selectedElement.id, { color: event.target.value })} /></label>
-              {selectedElement.type !== 'text' && (
-                <label className="canvas-field canvas-color-field"><span>Fill</span><input type="color" value={selectedElement.background} onChange={(event) => updateElement(selectedElement.id, { background: event.target.value })} /></label>
-              )}
-              <button className="canvas-delete-button" onClick={deleteSelection}>Delete layer <span aria-hidden="true">⌫</span></button>
-              {onSaveComponent && <button className="canvas-save-component" onClick={() => onSaveComponent({
-                name: selectedElement.name,
-                type: selectedElement.type,
-                text: selectedElement.text,
-                width: selectedElement.width,
-                height: selectedElement.height,
-                color: selectedElement.color,
-                background: selectedElement.background
-              })}>Save as library component</button>}
-            </div>
-          ) : selectedFrame ? (
-            <div className="canvas-inspector-fields">
-              <div className="canvas-selection-label"><span className="canvas-property-icon">▱</span>Frame</div>
-              <label className="canvas-field canvas-field-stack">
-                <span>Name</span>
-                <input value={selectedFrame.name} onChange={(event) => updateFrame(selectedFrame.id, { name: event.target.value })} />
-              </label>
-              <div className="canvas-field-grid">
-                <label className="canvas-field"><span>Width</span><input type="number" min="1" value={selectedFrame.width} onChange={(event) => updateDimension(event.target.value, (width) => updateFrame(selectedFrame.id, { width }))} /></label>
-                <label className="canvas-field"><span>Height</span><input type="number" min="1" value={selectedFrame.height} onChange={(event) => updateDimension(event.target.value, (height) => updateFrame(selectedFrame.id, { height }))} /></label>
-              </div>
-              <label className="canvas-field canvas-color-field"><span>Background</span><input type="color" value={selectedFrame.background} onChange={(event) => updateFrame(selectedFrame.id, { background: event.target.value })} /></label>
-              {colorTokens && colorTokens.length > 0 && <label className="canvas-field">
-                <span>Apply color token to frame</span>
-                <select aria-label="Apply color token to frame" value="" onChange={(event) => {
-                  const token = colorTokens.find((item) => item.id === event.target.value)
-                  if (token) updateFrame(selectedFrame.id, { background: token.value })
-                }}>
-                  <option value="">Choose a token</option>
-                  {colorTokens.map((token) => <option value={token.id} key={token.id}>{token.name}</option>)}
-                </select>
-              </label>}
-              <button className="canvas-delete-button" onClick={deleteSelection} disabled={frames.length <= 1}>Delete frame <span aria-hidden="true">⌫</span></button>
-            </div>
-          ) : (
-            <p className="canvas-inspector-empty">Select a frame or layer to edit its properties.</p>
-          )}
-        </aside>
+        <InspectorPanel
+          selectedElement={selectedElement}
+          selectedFrame={selectedFrame}
+          allFrames={frames}
+          colorTokens={colorTokens}
+          radiusTokens={radiusTokens}
+          onUpdateElement={updateElement}
+          onUpdateFrame={updateFrame}
+          onDeleteSelection={deleteSelection}
+          onDuplicateSelection={duplicateSelection}
+          onSaveComponent={onSaveComponent}
+        />
       </div>
+
+      {exportOpen && previewFrame && (
+        <ExportModal
+          document={document}
+          frame={previewFrame}
+          elements={elements}
+          colorTokens={colorTokens}
+          spacingTokens={spacingTokens}
+          radiusTokens={radiusTokens}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {diffModalOpen && (
+        <DiffReviewModal
+          changeSet={changeSet}
+          applying={applyingDiff}
+          feedback={diffFeedback}
+          onApply={() => void handleApplyDiffs()}
+          onDiscard={() => void handleDiscardDiffs()}
+          onRevert={() => void handleRevertLastApply()}
+          onClose={() => setDiffModalOpen(false)}
+        />
+      )}
     </section>
   )
 }

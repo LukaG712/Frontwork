@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../shared/developmentServer'
+import type { ApplyResult, ChangeSetSummary, DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
+import type { CanvasDocument, LibraryData, RecoverySnapshot, WorkspaceData } from '../shared/schema'
 
 contextBridge.exposeInMainWorld('frontwork', {
   platform: process.platform,
@@ -11,5 +13,38 @@ contextBridge.exposeInMainWorld('frontwork', {
     const handler = (_event: Electron.IpcRendererEvent, status: DevelopmentServerStatus) => listener(status)
     ipcRenderer.on('development-server:status', handler)
     return () => ipcRenderer.removeListener('development-server:status', handler)
+  },
+  getDevelopmentServerLogs: (): Promise<DevServerLogEntry[]> => ipcRenderer.invoke('development-server:get-logs'),
+  onDevelopmentServerLogs: (listener: (entries: DevServerLogEntry[]) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, entries: DevServerLogEntry[]) => listener(entries)
+    ipcRenderer.on('development-server:logs', handler)
+    return () => ipcRenderer.removeListener('development-server:logs', handler)
+  },
+  liveCode: {
+    stagePatch: (request: VisualPatchRequest): Promise<{ ok: true; summary: ChangeSetSummary } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('live-code:stage-patch', request),
+    getChangeSet: (): Promise<ChangeSetSummary> => ipcRenderer.invoke('live-code:get-changeset'),
+    discardChangeSet: (): Promise<ChangeSetSummary> => ipcRenderer.invoke('live-code:discard-changeset'),
+    applyChangeSet: (): Promise<ApplyResult> => ipcRenderer.invoke('live-code:apply-changeset'),
+    revertLastApply: (): Promise<ApplyResult> => ipcRenderer.invoke('live-code:revert-last-apply'),
+    onExternalChange: (listener: (paths: string[]) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, paths: string[]) => listener(paths)
+      ipcRenderer.on('live-code:external-change', handler)
+      return () => ipcRenderer.removeListener('live-code:external-change', handler)
+    }
+  },
+  storage: {
+    hasWorkspace: (): Promise<boolean> => ipcRenderer.invoke('storage:has-workspace'),
+    loadWorkspace: (): Promise<WorkspaceData> => ipcRenderer.invoke('storage:load-workspace'),
+    saveWorkspace: (data: WorkspaceData): Promise<void> => ipcRenderer.invoke('storage:save-workspace', data),
+    loadLibraries: (): Promise<LibraryData> => ipcRenderer.invoke('storage:load-libraries'),
+    saveLibraries: (data: LibraryData): Promise<void> => ipcRenderer.invoke('storage:save-libraries', data),
+    loadDocument: (projectId: string, fallbackTitle?: string): Promise<CanvasDocument> => ipcRenderer.invoke('storage:load-document', projectId, fallbackTitle),
+    saveDocument: (projectId: string, document: CanvasDocument): Promise<void> => ipcRenderer.invoke('storage:save-document', projectId, document),
+    deleteProject: (projectId: string): Promise<void> => ipcRenderer.invoke('storage:delete-project', projectId),
+    saveRecovery: (projectId: string, document: CanvasDocument): Promise<void> => ipcRenderer.invoke('storage:save-recovery', projectId, document),
+    loadRecovery: (projectId: string): Promise<RecoverySnapshot | null> => ipcRenderer.invoke('storage:load-recovery', projectId),
+    clearRecovery: (projectId: string): Promise<void> => ipcRenderer.invoke('storage:clear-recovery', projectId),
+    importImage: (projectId: string): Promise<{ url: string; filename: string; name: string } | null> => ipcRenderer.invoke('storage:import-image', projectId)
   }
 })

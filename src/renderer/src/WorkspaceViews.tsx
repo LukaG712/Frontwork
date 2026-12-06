@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import type { ColorToken, LibraryComponent, Project, WorkspaceSettings } from './workspace'
+import { useMemo, useState, type ChangeEvent } from 'react'
+import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
 
 type ProjectsViewProps = {
   projects: Project[]
@@ -42,17 +43,34 @@ export function ProjectsView({ projects, onCreate, onOpen, onRename, onDelete }:
 type LibrariesViewProps = {
   components: LibraryComponent[]
   tokens: ColorToken[]
+  spacingTokens?: ScaleToken[]
+  radiusTokens?: ScaleToken[]
   onCreateComponent: (name: string) => void
   onDeleteComponent: (component: LibraryComponent) => void
   onInsertComponent: (component: LibraryComponent) => void
   onCreateToken: (name: string, value: string) => void
+  onUpdateToken?: (id: string, value: string) => void
+  onImportW3cTokens?: (tokens: ImportedTokenSet) => void
   onDeleteToken: (token: ColorToken) => void
 }
 
-export function LibrariesView({ components, tokens, onCreateComponent, onDeleteComponent, onInsertComponent, onCreateToken, onDeleteToken }: LibrariesViewProps) {
+export function LibrariesView({
+  components,
+  tokens,
+  spacingTokens = [],
+  radiusTokens = [],
+  onCreateComponent,
+  onDeleteComponent,
+  onInsertComponent,
+  onCreateToken,
+  onUpdateToken,
+  onImportW3cTokens,
+  onDeleteToken
+}: LibrariesViewProps) {
   const [componentName, setComponentName] = useState('')
   const [tokenName, setTokenName] = useState('')
   const [tokenValue, setTokenValue] = useState('#6f5be8')
+  const [importStatus, setImportStatus] = useState<string>('')
 
   function createComponent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -70,11 +88,33 @@ export function LibrariesView({ components, tokens, onCreateComponent, onDeleteC
     setTokenName('')
   }
 
+  async function handleTokenFileImport(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !onImportW3cTokens) return
+    const text = await file.text()
+    const parsed = parseW3cDesignTokens(text)
+    if (!parsed.ok) {
+      setImportStatus(parsed.error)
+      return
+    }
+    onImportW3cTokens(parsed.tokens)
+    const count = parsed.tokens.colorTokens.length + parsed.tokens.spacingTokens.length + parsed.tokens.radiusTokens.length
+    setImportStatus(`Imported ${count} token${count === 1 ? '' : 's'} from ${file.name}.`)
+  }
+
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and color tokens to reuse across your designs.</p></div>
+        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and design tokens to reuse across your designs.</p></div>
+        {onImportW3cTokens && (
+          <label className="secondary-button page-primary-button" style={{ cursor: 'pointer' }}>
+            Import W3C .tokens.json
+            <input type="file" accept=".json,.tokens.json" className="sr-only" onChange={(event) => void handleTokenFileImport(event)} />
+          </label>
+        )}
       </header>
+      {importStatus && <p className="empty-inline" role="status" style={{ marginBottom: 18 }}>{importStatus}</p>}
       <section className="workspace-section" aria-labelledby="components-heading">
         <div className="workspace-section-heading"><div><h2 id="components-heading">Components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
         <form className="inline-create-form" onSubmit={createComponent}>
@@ -83,24 +123,53 @@ export function LibrariesView({ components, tokens, onCreateComponent, onDeleteC
         </form>
         {components.length ? <div className="library-component-grid">{components.map((component) => (
           <article className="library-component-card" key={component.id}>
-            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70) }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
+            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70), borderRadius: component.borderRadius }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
             <div className="library-component-details"><strong>{component.name}</strong><span>{component.type} · {component.width} × {component.height}</span><div><button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button><button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button></div></div>
           </article>
         ))}</div> : <p className="empty-inline">No components saved yet. Create one or save a selected canvas layer.</p>}
       </section>
       <section className="workspace-section" aria-labelledby="tokens-heading">
-        <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>A small palette of reusable colors for your workspace.</p></div></div>
+        <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>Edit a token color to update every linked layer across your designs.</p></div></div>
         <form className="inline-create-form token-create-form" onSubmit={createToken}>
           <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Token name" placeholder="Token name" value={tokenName} onChange={(event) => setTokenName(event.target.value)} /></label>
           <label className="token-color-input"><span>Color</span><input aria-label="Token value" type="color" value={tokenValue} onChange={(event) => setTokenValue(event.target.value)} /></label>
           <button className="secondary-button" type="submit" disabled={!tokenName.trim()}>Add color token</button>
         </form>
         <div className="token-grid">{tokens.map((token) => <article className="token-card" key={token.id}>
-          <span className="token-swatch" style={{ backgroundColor: token.value }} />
+          {onUpdateToken ? (
+            <input
+              type="color"
+              className="token-swatch-input"
+              aria-label={`Edit color for ${token.name}`}
+              value={token.value}
+              onChange={(event) => onUpdateToken(token.id, event.target.value)}
+            />
+          ) : (
+            <span className="token-swatch" style={{ backgroundColor: token.value }} />
+          )}
           <div className="token-copy"><strong>{token.name}</strong><code>{token.value}</code></div>
           <button className="icon-text-button" aria-label={`Delete token ${token.name}`} onClick={() => onDeleteToken(token)}>Remove</button>
         </article>)}</div>
       </section>
+      {(spacingTokens.length > 0 || radiusTokens.length > 0) && (
+        <section className="workspace-section" aria-labelledby="scale-tokens-heading">
+          <div className="workspace-section-heading"><div><h2 id="scale-tokens-heading">Spacing &amp; Radius tokens</h2><p>Reusable scale values exported directly into Tailwind CSS variables.</p></div></div>
+          <div className="token-grid">
+            {spacingTokens.map((token) => (
+              <article className="token-card" key={token.id}>
+                <span className="token-scale-badge">↔</span>
+                <div className="token-copy"><strong>{token.name}</strong><code>{token.value}px</code></div>
+              </article>
+            ))}
+            {radiusTokens.map((token) => (
+              <article className="token-card" key={token.id}>
+                <span className="token-scale-badge" style={{ borderRadius: Math.min(token.value, 14) }}>▢</span>
+                <div className="token-copy"><strong>{token.name}</strong><code>{token.value}px</code></div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
@@ -111,6 +180,8 @@ type SettingsViewProps = {
 }
 
 export function SettingsView({ settings, onChange }: SettingsViewProps) {
+  const assistant = settings.assistant ?? { enabled: false, endpointUrl: 'http://localhost:11434/v1', model: '' }
+
   return (
     <div className="page-content app-page">
       <header className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PREFERENCES</div><h1>Settings</h1><p>Choose how this local workspace looks and behaves.</p></div></header>
@@ -118,6 +189,45 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
         <div className="settings-group"><div><h2>Workspace</h2><p>This name appears in the navigation sidebar.</p></div><label className="settings-field"><span>Workspace name</span><input value={settings.workspaceName} aria-label="Workspace name" maxLength={60} onChange={(event) => onChange({ ...settings, workspaceName: event.target.value })} /></label></div>
         <div className="settings-group"><div><h2>Appearance</h2><p>Use a light or dark interface, or follow your system setting.</p></div><label className="settings-field"><span>Color theme</span><select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
         <div className="settings-group"><div><h2>Project safety</h2><p>Ask before removing a project and its saved canvas.</p></div><label className="settings-checkbox"><input type="checkbox" checked={settings.confirmDelete} aria-label="Confirm before deleting projects" onChange={(event) => onChange({ ...settings, confirmDelete: event.target.checked })} /><span>Confirm before deleting projects</span></label></div>
+        <div className="settings-group">
+          <div>
+            <h2>Assisted design (Optional)</h2>
+            <p>Off by default. Connect a local or BYOK OpenAI-compatible endpoint to propose visual edits through the same Diff Review gate. Never required for the core editor.</p>
+          </div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <label className="settings-checkbox">
+              <input
+                type="checkbox"
+                checked={assistant.enabled}
+                aria-label="Enable optional assisted design"
+                onChange={(event) => onChange({ ...settings, assistant: { ...assistant, enabled: event.target.checked } })}
+              />
+              <span>Enable optional assisted design</span>
+            </label>
+            {assistant.enabled && (
+              <>
+                <label className="settings-field">
+                  <span>Endpoint URL (local or custom)</span>
+                  <input
+                    aria-label="Assistant endpoint URL"
+                    placeholder="http://localhost:11434/v1"
+                    value={assistant.endpointUrl}
+                    onChange={(event) => onChange({ ...settings, assistant: { ...assistant, endpointUrl: event.target.value } })}
+                  />
+                </label>
+                <label className="settings-field">
+                  <span>Model name</span>
+                  <input
+                    aria-label="Assistant model name"
+                    placeholder="qwen2.5-coder:7b"
+                    value={assistant.model}
+                    onChange={(event) => onChange({ ...settings, assistant: { ...assistant, model: event.target.value } })}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        </div>
         <div className="settings-local-note"><span className="status-dot" /> Preferences and design documents stay on this device.</div>
       </section>
     </div>

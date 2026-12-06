@@ -1,0 +1,373 @@
+export type ComponentType = 'text' | 'rectangle' | 'button' | 'image'
+
+export type ImageFit = 'cover' | 'contain'
+
+export type LayoutMode = 'free' | 'flex-row' | 'flex-col'
+export type AlignItems = 'flex-start' | 'center' | 'flex-end' | 'stretch'
+export type JustifyContent = 'flex-start' | 'center' | 'flex-end' | 'space-between'
+export type FontWeight = '400' | '500' | '600' | '700'
+export type TextAlign = 'left' | 'center' | 'right'
+export type ShadowSize = 'none' | 'sm' | 'md' | 'lg'
+
+export type FramePreset = {
+  id: string
+  name: string
+  width: number
+  height: number
+}
+
+export const FRAME_PRESETS: FramePreset[] = [
+  { id: 'desktop', name: 'Desktop', width: 1440, height: 900 },
+  { id: 'laptop', name: 'Laptop', width: 1280, height: 800 },
+  { id: 'tablet', name: 'Tablet', width: 768, height: 1024 },
+  { id: 'mobile', name: 'Mobile', width: 390, height: 844 }
+]
+
+export type Project = {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type LibraryComponent = {
+  id: string
+  name: string
+  type: ComponentType
+  text: string
+  width: number
+  height: number
+  color: string
+  background: string
+  imageUrl?: string
+  imageFit?: ImageFit
+  fontSize?: number
+  fontWeight?: FontWeight
+  borderRadius?: number
+}
+
+export type ColorToken = {
+  id: string
+  name: string
+  value: string
+}
+
+export type ScaleToken = {
+  id: string
+  name: string
+  value: number
+}
+
+export type AssistantSettings = {
+  enabled: boolean
+  endpointUrl: string
+  model: string
+}
+
+export type WorkspaceSettings = {
+  workspaceName: string
+  theme: 'system' | 'light' | 'dark'
+  confirmDelete: boolean
+  assistant?: AssistantSettings
+}
+
+export type WorkspaceData = {
+  version: 2
+  projects: Project[]
+  settings: WorkspaceSettings
+}
+
+export type LibraryData = {
+  version: 2
+  components: LibraryComponent[]
+  tokens: ColorToken[]
+  spacingTokens?: ScaleToken[]
+  radiusTokens?: ScaleToken[]
+}
+
+export type CanvasFrame = {
+  id: string
+  name: string
+  x: number
+  y: number
+  width: number
+  height: number
+  background: string
+  backgroundTokenId?: string
+  layoutMode?: LayoutMode
+  gap?: number
+  padding?: number
+  alignItems?: AlignItems
+  justifyContent?: JustifyContent
+}
+
+export type CanvasElement = {
+  id: string
+  frameId: string
+  type: ComponentType
+  name: string
+  x: number
+  y: number
+  width: number
+  height: number
+  text: string
+  color: string
+  background: string
+  colorTokenId?: string
+  fillTokenId?: string
+  radiusTokenId?: string
+  componentId?: string
+  linkFrameId?: string
+  opacity?: number
+  visible?: boolean
+  locked?: boolean
+  imageUrl?: string
+  imageFit?: ImageFit
+  fontSize?: number
+  fontWeight?: FontWeight
+  textAlign?: TextAlign
+  borderRadius?: number
+  borderWidth?: number
+  borderColor?: string
+  shadow?: ShadowSize
+}
+
+export type CanvasPage = {
+  id: string
+  name: string
+  frames: CanvasFrame[]
+  elements: CanvasElement[]
+}
+
+export type CanvasDocument = {
+  version: 2
+  title: string
+  activePageId: string
+  pages: CanvasPage[]
+}
+
+export type RecoverySnapshot = {
+  projectId: string
+  savedAt: number
+  document: CanvasDocument
+}
+
+export const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,120}$/
+export const SAFE_ASSET_FILENAME_PATTERN = /^[a-zA-Z0-9._-]{1,160}$/
+
+export const defaultSettings: WorkspaceSettings = {
+  workspaceName: 'Personal workspace',
+  theme: 'system',
+  confirmDelete: true
+}
+
+export const defaultComponents: LibraryComponent[] = [
+  { id: 'component-primary-button', name: 'Primary button', type: 'button', text: 'Get started', width: 150, height: 44, color: '#ffffff', background: '#6f5be8', borderRadius: 8, fontSize: 13, fontWeight: '600' },
+  { id: 'component-heading', name: 'Heading', type: 'text', text: 'Your next big idea', width: 260, height: 52, color: '#292735', background: 'transparent', fontSize: 24, fontWeight: '700' },
+  { id: 'component-soft-card', name: 'Soft card', type: 'rectangle', text: '', width: 220, height: 140, color: '#292735', background: '#eeeaff', borderRadius: 12 }
+]
+
+export const defaultTokens: ColorToken[] = [
+  { id: 'token-brand', name: 'Brand violet', value: '#6f5be8' },
+  { id: 'token-ink', name: 'Ink', value: '#292735' },
+  { id: 'token-surface', name: 'Soft surface', value: '#eeeaff' }
+]
+
+export const defaultSpacingTokens: ScaleToken[] = [
+  { id: 'space-sm', name: 'Space SM', value: 8 },
+  { id: 'space-md', name: 'Space MD', value: 16 },
+  { id: 'space-lg', name: 'Space LG', value: 24 }
+]
+
+export const defaultRadiusTokens: ScaleToken[] = [
+  { id: 'radius-sm', name: 'Radius SM', value: 4 },
+  { id: 'radius-md', name: 'Radius MD', value: 8 },
+  { id: 'radius-lg', name: 'Radius LG', value: 16 }
+]
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+export function isComponentType(value: unknown): value is ComponentType {
+  return value === 'text' || value === 'rectangle' || value === 'button' || value === 'image'
+}
+
+export function isProject(value: unknown): value is Project {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) &&
+    typeof value.updatedAt === 'number' && Number.isFinite(value.updatedAt)
+}
+
+export function isLibraryComponent(value: unknown): value is LibraryComponent {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    isComponentType(value.type) &&
+    typeof value.text === 'string' &&
+    typeof value.width === 'number' && Number.isFinite(value.width) && value.width > 0 &&
+    typeof value.height === 'number' && Number.isFinite(value.height) && value.height > 0 &&
+    typeof value.color === 'string' && typeof value.background === 'string' &&
+    (value.imageUrl === undefined || typeof value.imageUrl === 'string') &&
+    (value.imageFit === undefined || value.imageFit === 'cover' || value.imageFit === 'contain')
+}
+
+export function isColorToken(value: unknown): value is ColorToken {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    typeof value.value === 'string' && /^#[\da-f]{6}$/i.test(value.value)
+}
+
+export function isScaleToken(value: unknown): value is ScaleToken {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    typeof value.value === 'number' && Number.isFinite(value.value) && value.value >= 0
+}
+
+export function isFrame(value: unknown): value is CanvasFrame {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    typeof value.x === 'number' && Number.isFinite(value.x) &&
+    typeof value.y === 'number' && Number.isFinite(value.y) &&
+    typeof value.width === 'number' && Number.isFinite(value.width) && value.width > 0 &&
+    typeof value.height === 'number' && Number.isFinite(value.height) && value.height > 0 &&
+    typeof value.background === 'string'
+}
+
+export function isCanvasElement(value: unknown): value is CanvasElement {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.frameId === 'string' &&
+    isComponentType(value.type) &&
+    typeof value.name === 'string' &&
+    typeof value.x === 'number' && Number.isFinite(value.x) &&
+    typeof value.y === 'number' && Number.isFinite(value.y) &&
+    typeof value.width === 'number' && Number.isFinite(value.width) && value.width > 0 &&
+    typeof value.height === 'number' && Number.isFinite(value.height) && value.height > 0 &&
+    typeof value.text === 'string' &&
+    typeof value.color === 'string' && typeof value.background === 'string' &&
+    (value.opacity === undefined || (typeof value.opacity === 'number' && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity <= 1)) &&
+    (value.visible === undefined || typeof value.visible === 'boolean') &&
+    (value.locked === undefined || typeof value.locked === 'boolean') &&
+    (value.imageUrl === undefined || typeof value.imageUrl === 'string') &&
+    (value.imageFit === undefined || value.imageFit === 'cover' || value.imageFit === 'contain')
+}
+
+export function createDefaultPage(id = 'page-1', name = 'Page 1'): CanvasPage {
+  return {
+    id,
+    name,
+    frames: [{ id: 'frame-start', name: 'Desktop', x: 180, y: 120, width: 760, height: 540, background: '#ffffff', layoutMode: 'free', gap: 16, padding: 24 }],
+    elements: []
+  }
+}
+
+export function createDefaultDocument(title = 'Untitled design'): CanvasDocument {
+  const page = createDefaultPage()
+  return {
+    version: 2,
+    title,
+    activePageId: page.id,
+    pages: [page]
+  }
+}
+
+function sanitizePage(value: unknown): CanvasPage | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
+  if (!Array.isArray(value.frames) || !Array.isArray(value.elements)) return null
+  const frames = value.frames.filter(isFrame)
+  if (frames.length === 0) return null
+  const frameIds = new Set(frames.map((frame) => frame.id))
+  const elements = value.elements.filter(isCanvasElement).filter((element) => frameIds.has(element.frameId))
+  return { id: value.id, name: value.name || 'Page', frames, elements }
+}
+
+export function normalizeCanvasDocument(saved: unknown, fallbackTitle?: string): CanvasDocument {
+  if (!isRecord(saved) || typeof saved.title !== 'string') {
+    return createDefaultDocument(fallbackTitle ?? 'Untitled design')
+  }
+
+  const title = fallbackTitle ?? saved.title
+
+  if (Array.isArray(saved.pages)) {
+    const pages = saved.pages.map(sanitizePage).filter((page): page is CanvasPage => page !== null)
+    if (pages.length === 0) return createDefaultDocument(title)
+    const activePageId = typeof saved.activePageId === 'string' && pages.some((p) => p.id === saved.activePageId)
+      ? saved.activePageId
+      : pages[0].id
+    return { version: 2, title, activePageId, pages }
+  }
+
+  if (Array.isArray(saved.frames) && Array.isArray(saved.elements)) {
+    const frames = saved.frames.filter(isFrame)
+    if (frames.length === 0) return createDefaultDocument(title)
+    const frameIds = new Set(frames.map((frame) => frame.id))
+    const elements = saved.elements.filter(isCanvasElement).filter((element) => frameIds.has(element.frameId))
+    return {
+      version: 2,
+      title,
+      activePageId: 'page-1',
+      pages: [{ id: 'page-1', name: 'Page 1', frames, elements }]
+    }
+  }
+
+  return createDefaultDocument(title)
+}
+
+export function normalizeSettings(saved: unknown): WorkspaceSettings {
+  if (!isRecord(saved)) return defaultSettings
+  const rawAssistant = isRecord(saved.assistant) ? saved.assistant : null
+  const assistant: AssistantSettings | undefined = rawAssistant
+    ? {
+        enabled: typeof rawAssistant.enabled === 'boolean' ? rawAssistant.enabled : false,
+        endpointUrl: typeof rawAssistant.endpointUrl === 'string' ? rawAssistant.endpointUrl.trim() : '',
+        model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : ''
+      }
+    : undefined
+  return {
+    workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
+    theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
+    confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete,
+    ...(assistant ? { assistant } : {})
+  }
+}
+
+export function normalizeWorkspaceData(saved: unknown): WorkspaceData {
+  if (!isRecord(saved)) {
+    return { version: 2, projects: [], settings: defaultSettings }
+  }
+  const projects = Array.isArray(saved.projects)
+    ? saved.projects.filter(isProject).sort((left, right) => right.updatedAt - left.updatedAt)
+    : []
+  return {
+    version: 2,
+    projects,
+    settings: normalizeSettings(saved.settings)
+  }
+}
+
+export function normalizeLibraryData(saved: unknown): LibraryData {
+  if (!isRecord(saved)) {
+    return {
+      version: 2,
+      components: defaultComponents,
+      tokens: defaultTokens,
+      spacingTokens: defaultSpacingTokens,
+      radiusTokens: defaultRadiusTokens
+    }
+  }
+  const components = Array.isArray(saved.components) ? saved.components.filter(isLibraryComponent) : defaultComponents
+  const tokens = Array.isArray(saved.tokens) ? saved.tokens.filter(isColorToken) : defaultTokens
+  const spacingTokens = Array.isArray(saved.spacingTokens) ? saved.spacingTokens.filter(isScaleToken) : defaultSpacingTokens
+  const radiusTokens = Array.isArray(saved.radiusTokens) ? saved.radiusTokens.filter(isScaleToken) : defaultRadiusTokens
+  return { version: 2, components, tokens, spacingTokens, radiusTokens }
+}
+
+/**
+ * Resolves a color value from an optional bound token ID, falling back to the literal color.
+ */
+export function resolveColorToken(tokenId: string | undefined, fallback: string, tokens?: ColorToken[]): string {
+  if (!tokenId || !tokens) return fallback
+  return tokens.find((token) => token.id === tokenId)?.value ?? fallback
+}
+
+/**
+ * Resolves a numeric radius value from an optional bound radius token ID.
+ */
+export function resolveScaleToken(tokenId: string | undefined, fallback: number | undefined, tokens?: ScaleToken[]): number | undefined {
+  if (!tokenId || !tokens) return fallback
+  return tokens.find((token) => token.id === tokenId)?.value ?? fallback
+}
