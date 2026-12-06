@@ -2,6 +2,22 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Frontwork UI Kit, MCP Server for t3code, and v0.4.0 release prep
+
+### Changes
+
+- Added curated, categorized built-in UI Kit (`src/shared/uiLibraryCatalog.ts`) with 16 ready-to-use primitives across Buttons, Inputs, Cards, Navigation, Feedback, and Typography, plus category filter tabs and one-click insertion in `LibrariesView`.
+- Implemented local stdio MCP server (`src/mcp/frontworkMcp.ts`, `src/mcp/server.ts`, `src/mcp/frontworkMcp.test.ts`, built to `out/main/mcp.js`) exposing `list_projects`, `get_project_canvas`, `list_libraries`, `add_canvas_element`, `export_frame_code`, and `patch_jsx_element` plus MCP resources (`frontwork://workspace`, `frontwork://libraries`).
+- Added a copyable **MCP Server (t3code & coding agents)** setup card in `SettingsView`, `bin.frontwork-mcp`, `npm run mcp`, and bumped `package.json` version to `0.4.0`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, `npm run build`, and live stdio JSON-RPC smoke test against `node out/main/mcp.js` verified green.
+
+### Handoff
+
+- Push `ui-library-and-mcp`, open & merge PR #3, and push `v0.4.0` tag to publish the packaged multi-OS GitHub Release.
+
 ## 2026-12-06 — Interactive Live Element Inspector, GitHub Release workflow, and E2E smoke test
 
 ### Changes

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
 import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
 
 type ProjectsViewProps = {
@@ -71,6 +72,14 @@ export function LibrariesView({
   const [tokenName, setTokenName] = useState('')
   const [tokenValue, setTokenValue] = useState('#6f5be8')
   const [importStatus, setImportStatus] = useState<string>('')
+  const [selectedCategory, setSelectedCategory] = useState<string>('All')
+
+  const filteredUiKit = useMemo(
+    () => selectedCategory === 'All'
+      ? BUILTIN_UI_LIBRARY
+      : BUILTIN_UI_LIBRARY.filter((item) => item.category === selectedCategory),
+    [selectedCategory]
+  )
 
   function createComponent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -106,7 +115,7 @@ export function LibrariesView({
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and design tokens to reuse across your designs.</p></div>
+        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns, browse the built-in UI kit, and manage design tokens.</p></div>
         {onImportW3cTokens && (
           <label className="secondary-button page-primary-button" style={{ cursor: 'pointer' }}>
             Import W3C .tokens.json
@@ -116,7 +125,7 @@ export function LibrariesView({
       </header>
       {importStatus && <p className="empty-inline" role="status" style={{ marginBottom: 18 }}>{importStatus}</p>}
       <section className="workspace-section" aria-labelledby="components-heading">
-        <div className="workspace-section-heading"><div><h2 id="components-heading">Components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
+        <div className="workspace-section-heading"><div><h2 id="components-heading">Saved components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
         <form className="inline-create-form" onSubmit={createComponent}>
           <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Component name" placeholder="Name a button component" value={componentName} onChange={(event) => setComponentName(event.target.value)} /></label>
           <button className="secondary-button" type="submit" disabled={!componentName.trim()}>Create component</button>
@@ -127,6 +136,53 @@ export function LibrariesView({
             <div className="library-component-details"><strong>{component.name}</strong><span>{component.type} · {component.width} × {component.height}</span><div><button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button><button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button></div></div>
           </article>
         ))}</div> : <p className="empty-inline">No components saved yet. Create one or save a selected canvas layer.</p>}
+      </section>
+      <section className="workspace-section" aria-labelledby="uikit-heading">
+        <div className="workspace-section-heading"><div><h2 id="uikit-heading">Frontwork UI Kit</h2><p>Ready-to-use buttons, inputs, cards, navigation, feedback, and typography primitives.</p></div></div>
+        <div className="category-pill-bar" role="toolbar" aria-label="UI kit categories">
+          {['All', ...LIBRARY_CATEGORIES].map((category) => (
+            <button
+              key={category}
+              type="button"
+              className="category-pill"
+              aria-pressed={selectedCategory === category}
+              onClick={() => setSelectedCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+        <div className="library-component-grid">
+          {filteredUiKit.map((component) => (
+            <article className="library-component-card" key={component.id}>
+              <div className="library-component-preview">
+                <span
+                  className={`library-sample sample-${component.type}`}
+                  style={{
+                    color: component.color,
+                    backgroundColor: component.background,
+                    width: Math.min(component.width, 210),
+                    minHeight: Math.min(component.height, 64),
+                    borderRadius: component.borderRadius,
+                    fontSize: component.fontSize ? Math.min(component.fontSize, 16) : undefined,
+                    fontWeight: component.fontWeight
+                  }}
+                >
+                  {component.type === 'rectangle' ? '' : component.text}
+                </span>
+              </div>
+              <div className="library-component-details">
+                <strong>{component.name}</strong>
+                <span>{component.category} · {component.width} × {component.height}</span>
+                <div>
+                  <button className="library-add-button" aria-label={`Insert ${component.name} from UI kit`} onClick={() => onInsertComponent(component)}>
+                    Add to canvas <span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
       <section className="workspace-section" aria-labelledby="tokens-heading">
         <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>Edit a token color to update every linked layer across your designs.</p></div></div>
@@ -179,8 +235,28 @@ type SettingsViewProps = {
   onChange: (settings: WorkspaceSettings) => void
 }
 
+const MCP_CONFIG_SNIPPET = JSON.stringify({
+  mcpServers: {
+    frontwork: {
+      command: 'node',
+      args: ['<path-to-frontwork>/out/main/mcp.js']
+    }
+  }
+}, null, 2)
+
 export function SettingsView({ settings, onChange }: SettingsViewProps) {
   const assistant = settings.assistant ?? { enabled: false, endpointUrl: 'http://localhost:11434/v1', model: '' }
+  const [copiedMcp, setCopiedMcp] = useState(false)
+
+  async function copyMcpConfig() {
+    try {
+      await navigator.clipboard.writeText(MCP_CONFIG_SNIPPET)
+      setCopiedMcp(true)
+      window.setTimeout(() => setCopiedMcp(false), 1800)
+    } catch {
+      // Clipboard may be unavailable.
+    }
+  }
 
   return (
     <div className="page-content app-page">
@@ -189,6 +265,18 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
         <div className="settings-group"><div><h2>Workspace</h2><p>This name appears in the navigation sidebar.</p></div><label className="settings-field"><span>Workspace name</span><input value={settings.workspaceName} aria-label="Workspace name" maxLength={60} onChange={(event) => onChange({ ...settings, workspaceName: event.target.value })} /></label></div>
         <div className="settings-group"><div><h2>Appearance</h2><p>Use a light or dark interface, or follow your system setting.</p></div><label className="settings-field"><span>Color theme</span><select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
         <div className="settings-group"><div><h2>Project safety</h2><p>Ask before removing a project and its saved canvas.</p></div><label className="settings-checkbox"><input type="checkbox" checked={settings.confirmDelete} aria-label="Confirm before deleting projects" onChange={(event) => onChange({ ...settings, confirmDelete: event.target.checked })} /><span>Confirm before deleting projects</span></label></div>
+        <div className="settings-group">
+          <div>
+            <h2>MCP Server (t3code &amp; coding agents)</h2>
+            <p>Connect Frontwork directly to t3code or any MCP client to read projects, insert UI Kit components, export React + Tailwind code, and preview JSX diffs locally.</p>
+          </div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <pre className="mcp-config-block"><code>{MCP_CONFIG_SNIPPET}</code></pre>
+            <button type="button" className="secondary-button" style={{ marginTop: 0, justifySelf: 'start' }} onClick={() => void copyMcpConfig()}>
+              {copiedMcp ? 'Copied MCP config!' : 'Copy MCP config for t3code'}
+            </button>
+          </div>
+        </div>
         <div className="settings-group">
           <div>
             <h2>Assisted design (Optional)</h2>

@@ -491,3 +491,10 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
 .live-computed-meta code { padding: 6px 8px; border-radius: 5px; background: #f6f5fa; color: #45444d; font: 9px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-word; }
 :root[data-theme='dark'] .live-computed-meta { border-color: #383641; }
 :root[data-theme='dark'] .live-computed-meta code { background: #2a2932; color: #d4d2e0; }
+
+.category-pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.category-pill { padding: 5px 10px; border: 1px solid #e8e6ed; border-radius: 9999px; background: #fff; color: #66656e; cursor: pointer; font-size: 9px; font-weight: 600; }
+.category-pill[aria-pressed='true'] { border-color: #cfc6ff; background: #f2efff; color: #5e4ad7; }
+.mcp-config-block { margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 6px; background: #1d1c26; color: #e8e5f5; font: 10px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:root[data-theme='dark'] .category-pill { border-color: #45434f; background: #2a2932; color: #c4c2cf; }
+:root[data-theme='dark'] .category-pill[aria-pressed='true'] { border-color: #5b4c9a; background: #332c52; color: #c8bcff; }
