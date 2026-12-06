@@ -24,6 +24,7 @@ export type FrontworkLiveCodeBridge = {
   discardChangeSet: () => Promise<ChangeSetSummary>
   applyChangeSet: () => Promise<ApplyResult>
   revertLastApply: () => Promise<ApplyResult>
+  readSnippet?: (filePath: string, line: number) => Promise<{ ok: true; relativePath: string; startLine: number; lines: string[] } | { ok: false; error: string }>
   onExternalChange: (listener: (paths: string[]) => void) => () => void
 }
 

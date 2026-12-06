@@ -7,6 +7,7 @@ import {
   normalizeCanvasDocument,
   resolveColorToken,
   resolveScaleToken,
+  type CanvasComment,
   type CanvasDocument,
   type CanvasElement,
   type CanvasFrame,
@@ -17,6 +18,7 @@ import {
   type ScaleToken,
   type ShadowSize
 } from '../../shared/schema'
+import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
@@ -134,6 +136,9 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   const [drag, setDrag] = useState<DragState | null>(null)
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const [spacePressed, setSpacePressed] = useState(false)
+  const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(() => new Set())
+  const [commentMode, setCommentMode] = useState(false)
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null)
   const [previewMode, setPreviewMode] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [previewSource, setPreviewSource] = useState<PreviewSource>('design')
@@ -312,8 +317,63 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
     }))
   }
 
-  function select(next: Selection | null) {
+  function select(next: Selection | null, additive = false) {
+    if (additive && next?.type === 'element') {
+      setMultiSelectedIds((current) => {
+        const updated = new Set(current)
+        if (selection?.type === 'element') updated.add(selection.id)
+        if (updated.has(next.id)) updated.delete(next.id)
+        else updated.add(next.id)
+        return updated
+      })
+      setSelection(next)
+      return
+    }
+    setMultiSelectedIds(next?.type === 'element' ? new Set([next.id]) : new Set())
     setSelection(next)
+  }
+
+  function handleAlign(mode: AlignMode) {
+    if (multiSelectedIds.size < 2) return
+    updateActivePage((page) => ({ ...page, elements: alignElements(page.elements, multiSelectedIds, mode) }))
+  }
+
+  function handleDistribute(axis: DistributeAxis) {
+    if (multiSelectedIds.size < 3) return
+    updateActivePage((page) => ({ ...page, elements: distributeElements(page.elements, multiSelectedIds, axis) }))
+  }
+
+  function addCommentOnFrame(frameId: string, x: number, y: number) {
+    const body = window.prompt('Add a canvas review comment:')?.trim()
+    if (!body) return
+    const comment: CanvasComment = {
+      id: createId('comment'),
+      frameId,
+      x: Math.max(12, Math.round(x)),
+      y: Math.max(12, Math.round(y)),
+      author: 'Reviewer',
+      body,
+      createdAt: Date.now(),
+      resolved: false
+    }
+    updateActivePage((page) => ({ ...page, comments: [...(page.comments ?? []), comment] }))
+    setActiveCommentId(comment.id)
+    setCommentMode(false)
+  }
+
+  function toggleResolveComment(commentId: string) {
+    updateActivePage((page) => ({
+      ...page,
+      comments: (page.comments ?? []).map((c) => c.id === commentId ? { ...c, resolved: !c.resolved } : c)
+    }))
+  }
+
+  function deleteComment(commentId: string) {
+    updateActivePage((page) => ({
+      ...page,
+      comments: (page.comments ?? []).filter((c) => c.id !== commentId)
+    }))
+    if (activeCommentId === commentId) setActiveCommentId(null)
   }
 
   function undo() {
@@ -543,7 +603,13 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   })
 
   function startMoveDrag(event: ReactPointerEvent<HTMLElement>, target: Selection, x: number, y: number) {
-    if (event.button !== 0 || spacePressed) return
+    if (event.button !== 0 || spacePressed || commentMode) return
+    if (event.shiftKey && target.type === 'element') {
+      event.preventDefault()
+      event.stopPropagation()
+      select(target, true)
+      return
+    }
     if (target.type === 'element') {
       const el = elements.find((item) => item.id === target.id)
       if (el?.locked) {
@@ -839,6 +905,14 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
           <button className="canvas-action-button" onClick={() => addElement('rectangle')} title="Add rectangle"><span>□</span> Shape</button>
           <button className="canvas-action-button" onClick={() => addElement('button')} title="Add button"><span>▰</span> Button</button>
           <button className="canvas-action-button" onClick={() => void addImageElement()} title="Add image"><span>◪</span> Image</button>
+          <button
+            className="canvas-action-button"
+            aria-pressed={commentMode}
+            onClick={() => setCommentMode((current) => !current)}
+            title="Pin review comment"
+          >
+            <span>💬</span> {commentMode ? 'Click frame…' : 'Comment'}
+          </button>
           <span className="toolbar-divider" aria-hidden="true" />
           <button className="canvas-action-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo(history)} onClick={undo}><span>↶</span></button>
           <button className="canvas-action-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history)} onClick={redo}><span>↷</span></button>
@@ -869,6 +943,20 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
           <button aria-label="Zoom in" onClick={() => setZoom((current) => Math.min(2, Math.round((current + 0.1) * 10) / 10))}>＋</button>
         </div>
       </header>
+
+      {multiSelectedIds.size >= 2 && !previewMode && (
+        <div className="align-toolbar" role="toolbar" aria-label="Align and distribute selected layers">
+          <span>{multiSelectedIds.size} selected:</span>
+          <button type="button" onClick={() => handleAlign('left')}>Align left</button>
+          <button type="button" onClick={() => handleAlign('center')}>Center X</button>
+          <button type="button" onClick={() => handleAlign('right')}>Align right</button>
+          <button type="button" onClick={() => handleAlign('top')}>Align top</button>
+          <button type="button" onClick={() => handleAlign('middle')}>Center Y</button>
+          <button type="button" onClick={() => handleAlign('bottom')}>Align bottom</button>
+          <button type="button" disabled={multiSelectedIds.size < 3} onClick={() => handleDistribute('horizontal')}>Distribute H</button>
+          <button type="button" disabled={multiSelectedIds.size < 3} onClick={() => handleDistribute('vertical')}>Distribute V</button>
+        </div>
+      )}
 
       {recoverySnapshot && (
         <div className="recovery-banner" role="alert">
@@ -1017,19 +1105,22 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                           const handlePrototypeClick = element.linkFrameId
                             ? () => select({ type: 'frame', id: element.linkFrameId! })
                             : undefined
+                          const hoverClass = element.hoverEffect && element.hoverEffect !== 'none'
+                            ? ` hover-effect-${element.hoverEffect}`
+                            : ''
 
                           if (element.type === 'button') {
-                            return <button type="button" className="preview-layer preview-button" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
+                            return <button type="button" className={`preview-layer preview-button${hoverClass}`} key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
                           }
                           if (element.type === 'image') {
                             return (
-                              <div className="preview-layer preview-image" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>
+                              <div className={`preview-layer preview-image${hoverClass}`} key={element.id} style={layerStyle} onClick={handlePrototypeClick}>
                                 {element.imageUrl ? <img src={element.imageUrl} alt={element.name} style={{ objectFit: element.imageFit ?? 'cover' }} /> : <span>Image</span>}
                               </div>
                             )
                           }
                           return <div
-                            className={`preview-layer preview-${element.type}`}
+                            className={`preview-layer preview-${element.type}${hoverClass}`}
                             key={element.id}
                             style={layerStyle}
                             aria-hidden={element.type === 'rectangle' && !element.linkFrameId}
@@ -1171,10 +1262,18 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                       <div
                         className="canvas-frame-content"
                         style={getFrameContentStyle(frame)}
-                        onPointerDown={() => select({ type: 'frame', id: frame.id })}
+                        onPointerDown={(event) => {
+                          if (commentMode) {
+                            event.stopPropagation()
+                            const rect = event.currentTarget.getBoundingClientRect()
+                            addCommentOnFrame(frame.id, (event.clientX - rect.left) / zoom, (event.clientY - rect.top) / zoom)
+                            return
+                          }
+                          select({ type: 'frame', id: frame.id })
+                        }}
                       >
                         {frameElements.map((element) => {
-                          const isElSelected = selection?.type === 'element' && selection.id === element.id
+                          const isElSelected = (selection?.type === 'element' && selection.id === element.id) || multiSelectedIds.has(element.id)
                           const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
                           const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
                           const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
@@ -1236,6 +1335,34 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                             </div>
                           )
                         })}
+
+                        {(activePage.comments ?? []).filter((c) => c.frameId === frame.id).map((comment, idx) => (
+                          <div key={comment.id} onPointerDown={(event) => event.stopPropagation()}>
+                            <button
+                              type="button"
+                              className={`comment-pin${comment.resolved ? ' is-resolved' : ''}`}
+                              style={{ left: comment.x, top: comment.y }}
+                              aria-label={`Comment ${idx + 1}: ${comment.body}`}
+                              onClick={() => setActiveCommentId((current) => current === comment.id ? null : comment.id)}
+                            >
+                              {comment.resolved ? '✓' : idx + 1}
+                            </button>
+                            {activeCommentId === comment.id && (
+                              <div className="comment-popover" style={{ left: comment.x + 14, top: comment.y }}>
+                                <strong>{comment.author}</strong>
+                                <p>{comment.body}</p>
+                                <div className="comment-popover-actions">
+                                  <button type="button" className="icon-text-button" onClick={() => toggleResolveComment(comment.id)}>
+                                    {comment.resolved ? 'Reopen' : 'Resolve'}
+                                  </button>
+                                  <button type="button" className="icon-text-button" onClick={() => deleteComment(comment.id)}>
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
 
                         {showGuidesForFrame && snapGuides.map((guide, index) => (
                           <div

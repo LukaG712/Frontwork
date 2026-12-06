@@ -498,3 +498,25 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
 .mcp-config-block { margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 6px; background: #1d1c26; color: #e8e5f5; font: 10px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 :root[data-theme='dark'] .category-pill { border-color: #45434f; background: #2a2932; color: #c4c2cf; }
 :root[data-theme='dark'] .category-pill[aria-pressed='true'] { border-color: #5b4c9a; background: #332c52; color: #c8bcff; }
+
+.hover-effect-lift { transition: transform .2s ease, box-shadow .2s ease; }
+.hover-effect-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(24, 20, 48, 0.2) !important; }
+.hover-effect-glow { transition: box-shadow .2s ease; }
+.hover-effect-glow:hover { box-shadow: 0 0 0 3px rgba(111, 91, 232, 0.45) !important; }
+.hover-effect-fade { transition: opacity .2s ease; }
+.hover-effect-fade:hover { opacity: .8 !important; }
+
+.align-toolbar { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 14px; border-bottom: 1px solid #e6e3f0; background: #f5f3ff; color: #5342c7; font-size: 9px; font-weight: 600; }
+.align-toolbar button { padding: 4px 8px; border: 1px solid #dcd5ff; border-radius: 5px; background: #fff; color: #5342c7; cursor: pointer; font-size: 9px; font-weight: 600; }
+.align-toolbar button:hover:not(:disabled) { background: #ece7ff; }
+.align-toolbar button:disabled { opacity: .4; cursor: not-allowed; }
+.comment-pin { position: absolute; z-index: 8; display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid #fff; border-radius: 50% 50% 50% 0; background: #6f5be8; box-shadow: 0 3px 10px rgba(24, 18, 56, 0.28); color: #fff; cursor: pointer; font-size: 9px; font-weight: 700; transform: translate(-50%, -100%); }
+.comment-pin.is-resolved { background: #42bd8a; opacity: .75; }
+.comment-popover { position: absolute; z-index: 12; width: 210px; padding: 10px; border: 1px solid #e2dfec; border-radius: 8px; background: #fff; box-shadow: 0 10px 28px rgba(20, 16, 40, 0.18); color: #383740; font-size: 10px; }
+.comment-popover p { margin: 4px 0 8px; line-height: 1.45; }
+.comment-popover-actions { display: flex; justify-content: space-between; gap: 6px; }
+.canvas-viewport.is-commenting { cursor: crosshair; }
+
+:root[data-theme='dark'] .align-toolbar { border-color: #3f3860; background: #292440; color: #c7bcff; }
+:root[data-theme='dark'] .align-toolbar button { border-color: #4f467a; background: #332c52; color: #e2dcff; }
+:root[data-theme='dark'] .comment-popover { border-color: #45434f; background: #24232c; color: #eeedf4; }

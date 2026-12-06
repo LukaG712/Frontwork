@@ -1,4 +1,5 @@
 import {
+  defaultTypographyTokens,
   FRAME_PRESETS,
   resolveColorToken,
   type AlignItems,
@@ -6,6 +7,7 @@ import {
   type CanvasFrame,
   type ColorToken,
   type FontWeight,
+  type HoverEffect,
   type ImageFit,
   type JustifyContent,
   type LayoutMode,
@@ -185,32 +187,53 @@ export function InspectorPanel({
           </div>
 
           {(selectedElement.type === 'text' || selectedElement.type === 'button') && (
-            <div className="canvas-field-grid">
+            <>
               <label className="canvas-field">
-                <span>Font size</span>
-                <input
-                  aria-label="Font size"
-                  type="number"
-                  min="8"
-                  max="120"
-                  value={selectedElement.fontSize ?? (selectedElement.type === 'button' ? 13 : 15)}
-                  onChange={(event) => updateDimension(event.target.value, (fontSize) => onUpdateElement(selectedElement.id, { fontSize }))}
-                />
-              </label>
-              <label className="canvas-field">
-                <span>Weight</span>
+                <span>Typography token</span>
                 <select
-                  aria-label="Font weight"
-                  value={selectedElement.fontWeight ?? (selectedElement.type === 'button' ? '600' : '400')}
-                  onChange={(event) => onUpdateElement(selectedElement.id, { fontWeight: event.target.value as FontWeight })}
+                  aria-label="Typography token"
+                  value={selectedElement.typographyTokenId ?? ''}
+                  onChange={(event) => {
+                    const token = defaultTypographyTokens.find((t) => t.id === event.target.value)
+                    onUpdateElement(
+                      selectedElement.id,
+                      token ? { fontSize: token.fontSize, fontWeight: token.fontWeight, typographyTokenId: token.id } : { typographyTokenId: undefined }
+                    )
+                  }}
                 >
-                  <option value="400">Regular</option>
-                  <option value="500">Medium</option>
-                  <option value="600">Semibold</option>
-                  <option value="700">Bold</option>
+                  <option value="">Custom typography</option>
+                  {defaultTypographyTokens.map((token) => (
+                    <option value={token.id} key={token.id}>{token.name} ({token.fontSize}px / {token.fontWeight})</option>
+                  ))}
                 </select>
               </label>
-            </div>
+              <div className="canvas-field-grid">
+                <label className="canvas-field">
+                  <span>Font size</span>
+                  <input
+                    aria-label="Font size"
+                    type="number"
+                    min="8"
+                    max="120"
+                    value={selectedElement.fontSize ?? (selectedElement.type === 'button' ? 13 : 15)}
+                    onChange={(event) => updateDimension(event.target.value, (fontSize) => onUpdateElement(selectedElement.id, { fontSize, typographyTokenId: undefined }))}
+                  />
+                </label>
+                <label className="canvas-field">
+                  <span>Weight</span>
+                  <select
+                    aria-label="Font weight"
+                    value={selectedElement.fontWeight ?? (selectedElement.type === 'button' ? '600' : '400')}
+                    onChange={(event) => onUpdateElement(selectedElement.id, { fontWeight: event.target.value as FontWeight, typographyTokenId: undefined })}
+                  >
+                    <option value="400">Regular</option>
+                    <option value="500">Medium</option>
+                    <option value="600">Semibold</option>
+                    <option value="700">Bold</option>
+                  </select>
+                </label>
+              </div>
+            </>
           )}
 
           {selectedElement.type === 'text' && (
@@ -253,6 +276,20 @@ export function InspectorPanel({
               </select>
             </label>
           </div>
+
+          <label className="canvas-field">
+            <span>Hover interaction</span>
+            <select
+              aria-label="Hover interaction"
+              value={selectedElement.hoverEffect ?? 'none'}
+              onChange={(event) => onUpdateElement(selectedElement.id, { hoverEffect: event.target.value as HoverEffect })}
+            >
+              <option value="none">None</option>
+              <option value="lift">Lift on hover</option>
+              <option value="glow">Violet glow</option>
+              <option value="fade">Subtle fade</option>
+            </select>
+          </label>
 
           {radiusTokens && radiusTokens.length > 0 && (
             <label className="canvas-field">

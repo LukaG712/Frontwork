@@ -187,6 +187,13 @@ export function exportFrameToReactTailwind(
     if (el.shadow && SHADOW_CLASS[el.shadow]) {
       classes.push(SHADOW_CLASS[el.shadow])
     }
+    if (el.hoverEffect === 'lift') {
+      classes.push('transition-all', 'duration-200', 'hover:-translate-y-0.5', 'hover:shadow-lg')
+    } else if (el.hoverEffect === 'glow') {
+      classes.push('transition-all', 'duration-200', 'hover:ring-2', 'hover:ring-[#6f5be8]/50')
+    } else if (el.hoverEffect === 'fade') {
+      classes.push('transition-opacity', 'duration-200', 'hover:opacity-80')
+    }
     if (el.opacity !== undefined && el.opacity < 1) {
       classes.push(`opacity-[${Math.round(el.opacity * 100)}%]`)
     }

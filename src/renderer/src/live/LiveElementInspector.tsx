@@ -29,6 +29,7 @@ export function LiveElementInspector({
   const [radiusClass, setRadiusClass] = useState('')
   const [extraClasses, setExtraClasses] = useState('')
   const [copiedPlugin, setCopiedPlugin] = useState(false)
+  const [snippet, setSnippet] = useState<{ startLine: number; lines: string[] } | null>(null)
 
   useEffect(() => {
     setTextValue(element.textContent)
@@ -37,6 +38,16 @@ export function LiveElementInspector({
     setPaddingClass('')
     setRadiusClass('')
     setExtraClasses('')
+    setSnippet(null)
+
+    if (element.source && window.frontwork?.liveCode?.readSnippet) {
+      let active = true
+      void window.frontwork.liveCode.readSnippet(element.source.filePath, element.source.line).then((res) => {
+        if (active && res.ok) setSnippet({ startLine: res.startLine, lines: res.lines })
+      }).catch(() => undefined)
+      return () => { active = false }
+    }
+    return undefined
   }, [element])
 
   function handleStage() {
@@ -186,6 +197,23 @@ export function LiveElementInspector({
           <strong>Current classes</strong>
           <code>{element.className || '(none)'}</code>
         </div>
+
+        {snippet && (
+          <div className="live-computed-meta">
+            <strong>Source preview</strong>
+            <pre className="mcp-config-block">
+              {snippet.lines.map((text, idx) => {
+                const lineNum = snippet.startLine + idx
+                const isTarget = element.source?.line === lineNum
+                return (
+                  <div key={lineNum} className={isTarget ? 'diff-line-add' : ''}>
+                    {String(lineNum).padStart(3, ' ')} | {text}
+                  </div>
+                )
+              })}
+            </pre>
+          </div>
+        )}
       </div>
     </aside>
   )

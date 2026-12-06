@@ -253,4 +253,27 @@ export class ChangeSetManager {
       appliedFiles: revertedFiles
     }
   }
+
+  async readSourceSnippet(inputPath: string, line: number, radius = 4): Promise<{ ok: true; relativePath: string; startLine: number; lines: string[] } | { ok: false; error: string }> {
+    let filePath: string
+    try {
+      filePath = this.resolveSafePath(inputPath)
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Invalid file path.' }
+    }
+    try {
+      const content = await readFile(filePath, 'utf8')
+      const allLines = content.split(/\r?\n/)
+      const startLine = Math.max(1, line - radius)
+      const endLine = Math.min(allLines.length, line + radius)
+      return {
+        ok: true,
+        relativePath: relative(this.projectRoot!, filePath).replace(/\\/g, '/'),
+        startLine,
+        lines: allLines.slice(startLine - 1, endLine)
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Could not read source snippet.' }
+    }
+  }
 }
