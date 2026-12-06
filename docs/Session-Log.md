@@ -2,6 +2,23 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Milestone 4: Multi-OS packaging, W3C tokens, multi-stack export, and opt-in assistant
+
+### Changes
+
+- Expanded `electron-builder.yml`, `package.json` (`package:mac`, `package:linux`), and `.github/workflows/ci.yml` to a multi-OS matrix (`windows-latest`, `macos-latest`, `ubuntu-latest`).
+- Added W3C Design Tokens (DTCG `.tokens.json`) export and recursive import codec (`src/shared/designTokensCodec.ts` + tests) and wired `.tokens.json` file import directly into `LibrariesView`.
+- Added Next.js App Router (`exportFrameToNextJs`) and standalone HTML + CSS (`exportFrameToHtmlCss`) exporters to `src/shared/exportReactTailwind.ts` and exposed them alongside W3C Tokens in `ExportModal.tsx`.
+- Added strictly opt-in Assisted Design settings (`SettingsView`, off by default) and a strict proposal validator (`src/shared/assistantProposals.ts` + tests) so any future assistant edits must pass through `DiffReviewModal`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build` executed and verified green.
+
+### Handoff
+
+- All four milestones of the build plan are implemented on `milestone-1-foundation` and ready for push/PR review.
+
 ## 2026-12-06 — Milestone 3: Live React + Vite + Tailwind projects and safe AST code editing
 
 ### Changes

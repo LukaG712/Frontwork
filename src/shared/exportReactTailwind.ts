@@ -235,3 +235,78 @@ export function generateTokensCss(
   lines.push('')
   return lines.join('\n')
 }
+
+export function exportFrameToNextJs(
+  frame: CanvasFrame,
+  elements: CanvasElement[],
+  options: ExportOptions = {}
+): string {
+  const reactCode = exportFrameToReactTailwind(frame, elements, options)
+  const needsClient = reactCode.includes('onClick=')
+  return `${needsClient ? "'use client'\n\n" : ''}${reactCode}`
+}
+
+export function exportFrameToHtmlCss(
+  frame: CanvasFrame,
+  elements: CanvasElement[],
+  options: ExportOptions = {}
+): string {
+  const isFlex = frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col'
+  const frameBg = resolveColorToken(frame.backgroundTokenId, frame.background, options.colorTokens)
+  const visibleElements = elements.filter((el) => el.frameId === frame.id && el.visible !== false)
+
+  const frameStyle = [
+    isFlex ? 'display: flex;' : 'position: relative;',
+    frame.layoutMode === 'flex-row' ? 'flex-direction: row;' : frame.layoutMode === 'flex-col' ? 'flex-direction: column;' : '',
+    isFlex ? `gap: ${frame.gap ?? 16}px;` : '',
+    isFlex ? `padding: ${frame.padding ?? 24}px;` : '',
+    `width: ${frame.width}px;`,
+    `min-height: ${frame.height}px;`,
+    `background: ${frameBg};`,
+    'overflow: hidden;'
+  ].filter(Boolean).join(' ')
+
+  const childLines = visibleElements.map((el) => {
+    const color = resolveColorToken(el.colorTokenId, el.color, options.colorTokens)
+    const bg = resolveColorToken(el.fillTokenId, el.background, options.colorTokens)
+    const radius = resolveScaleToken(el.radiusTokenId, el.borderRadius, options.radiusTokens)
+    const styleParts = [
+      !isFlex ? `position: absolute; left: ${el.x}px; top: ${el.y}px;` : '',
+      `width: ${el.width}px; height: ${el.height}px;`,
+      el.type !== 'image' ? `color: ${color};` : '',
+      el.type !== 'text' ? `background: ${bg};` : '',
+      el.fontSize ? `font-size: ${el.fontSize}px;` : '',
+      el.fontWeight ? `font-weight: ${el.fontWeight};` : '',
+      radius !== undefined ? `border-radius: ${radius}px;` : '',
+      el.opacity !== undefined && el.opacity < 1 ? `opacity: ${el.opacity};` : ''
+    ].filter(Boolean).join(' ')
+
+    if (el.type === 'button') {
+      return `    <button type="button" style="${styleParts} border: 0; cursor: pointer;">${escapeJsxText(el.text)}</button>`
+    }
+    if (el.type === 'text') {
+      return `    <p style="${styleParts} margin: 0;">${escapeJsxText(el.text)}</p>`
+    }
+    if (el.type === 'image') {
+      const src = el.imageUrl ? escapeAttr(el.imageUrl) : './placeholder.png'
+      return `    <img src="${src}" alt="${escapeAttr(el.name)}" style="${styleParts} object-fit: ${el.imageFit ?? 'cover'};" />`
+    }
+    return `    <div style="${styleParts}"></div>`
+  })
+
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '  <meta charset="utf-8" />',
+    `  <title>${escapeJsxText(frame.name)}</title>`,
+    '</head>',
+    '<body style="margin: 0; font-family: system-ui, sans-serif;">',
+    `  <section aria-label="${escapeAttr(frame.name)}" style="${frameStyle}">`,
+    ...childLines,
+    '  </section>',
+    '</body>',
+    '</html>',
+    ''
+  ].join('\n')
+}

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { exportFrameToReactTailwind, generateTokensCss } from '../../../shared/exportReactTailwind'
+import { exportW3cDesignTokens } from '../../../shared/designTokensCodec'
+import { exportFrameToHtmlCss, exportFrameToNextJs, exportFrameToReactTailwind, generateTokensCss } from '../../../shared/exportReactTailwind'
 import type { CanvasDocument, CanvasElement, CanvasFrame, ColorToken, ScaleToken } from '../../../shared/schema'
 
-type ExportTab = 'react-tailwind' | 'tokens-css' | 'frontwork-json'
+type ExportTab = 'react-tailwind' | 'nextjs' | 'html-css' | 'tokens-css' | 'w3c-tokens' | 'frontwork-json'
 
 type ExportModalProps = {
   document: CanvasDocument
@@ -30,17 +31,31 @@ export function ExportModal({
     if (tab === 'react-tailwind') {
       return exportFrameToReactTailwind(frame, elements, { colorTokens, radiusTokens })
     }
+    if (tab === 'nextjs') {
+      return exportFrameToNextJs(frame, elements, { colorTokens, radiusTokens })
+    }
+    if (tab === 'html-css') {
+      return exportFrameToHtmlCss(frame, elements, { colorTokens, radiusTokens })
+    }
     if (tab === 'tokens-css') {
       return generateTokensCss(colorTokens, spacingTokens, radiusTokens)
+    }
+    if (tab === 'w3c-tokens') {
+      return exportW3cDesignTokens(colorTokens, spacingTokens, radiusTokens)
     }
     return JSON.stringify(canvasDocument, null, 2)
   }, [tab, frame, elements, colorTokens, spacingTokens, radiusTokens, canvasDocument])
 
-  const filename = tab === 'react-tailwind'
-    ? `${frame.name.replace(/[^a-zA-Z0-9]+/g, '') || 'Frame'}.tsx`
-    : tab === 'tokens-css'
-      ? 'tokens.css'
-      : `${canvasDocument.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'design'}.frontwork.json`
+  const safeBase = frame.name.replace(/[^a-zA-Z0-9]+/g, '') || 'Frame'
+  const filename = tab === 'react-tailwind' || tab === 'nextjs'
+    ? `${safeBase}.tsx`
+    : tab === 'html-css'
+      ? `${safeBase.toLowerCase()}.html`
+      : tab === 'tokens-css'
+        ? 'tokens.css'
+        : tab === 'w3c-tokens'
+          ? 'design.tokens.json'
+          : `${canvasDocument.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'design'}.frontwork.json`
 
   async function copyCode() {
     try {
@@ -68,14 +83,17 @@ export function ExportModal({
         <header className="export-modal-header">
           <div>
             <h2>Export “{frame.name}”</h2>
-            <p>Generate React + Tailwind CSS code, design tokens, or a portable Frontwork document.</p>
+            <p>Generate React + Tailwind, Next.js, standalone HTML/CSS, W3C tokens, or a portable Frontwork document.</p>
           </div>
           <button className="layer-mini-button" aria-label="Close export dialog" onClick={onClose}>×</button>
         </header>
 
         <div className="export-modal-tabs" role="tablist" aria-label="Export format">
-          <button role="tab" aria-selected={tab === 'react-tailwind'} onClick={() => setTab('react-tailwind')}>React + Tailwind (.tsx)</button>
-          <button role="tab" aria-selected={tab === 'tokens-css'} onClick={() => setTab('tokens-css')}>CSS Tokens (.css)</button>
+          <button role="tab" aria-selected={tab === 'react-tailwind'} onClick={() => setTab('react-tailwind')}>React + Tailwind</button>
+          <button role="tab" aria-selected={tab === 'nextjs'} onClick={() => setTab('nextjs')}>Next.js</button>
+          <button role="tab" aria-selected={tab === 'html-css'} onClick={() => setTab('html-css')}>HTML + CSS</button>
+          <button role="tab" aria-selected={tab === 'tokens-css'} onClick={() => setTab('tokens-css')}>CSS Tokens</button>
+          <button role="tab" aria-selected={tab === 'w3c-tokens'} onClick={() => setTab('w3c-tokens')}>W3C Tokens</button>
           <button role="tab" aria-selected={tab === 'frontwork-json'} onClick={() => setTab('frontwork-json')}>Frontwork JSON</button>
         </div>
 

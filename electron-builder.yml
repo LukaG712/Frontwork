@@ -22,3 +22,26 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Frontwork
+mac:
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  artifactName: ${productName}-${version}-${arch}-${target}.${ext}
+linux:
+  category: Development
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-${arch}.${ext}

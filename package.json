@@ -10,7 +10,9 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "package:win": "npm run build && npx --yes electron-builder --win"
+    "package:win": "npm run build && npx --yes electron-builder --win",
+    "package:mac": "npm run build && npx --yes electron-builder --mac",
+    "package:linux": "npm run build && npx --yes electron-builder --linux"
   },
   "dependencies": {
     "@babel/parser": "^8.1.5",

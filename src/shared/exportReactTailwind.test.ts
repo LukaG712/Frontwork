@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportFrameToReactTailwind, generateTokensCss } from './exportReactTailwind'
+import { exportFrameToHtmlCss, exportFrameToNextJs, exportFrameToReactTailwind, generateTokensCss } from './exportReactTailwind'
 import type { CanvasElement, CanvasFrame } from './schema'
 
 describe('React + Tailwind exporter', () => {
@@ -81,5 +81,42 @@ describe('React + Tailwind exporter', () => {
     expect(css).toContain('--color-brand-violet: #6f5be8;')
     expect(css).toContain('--spacing-space-md: 16px;')
     expect(css).toContain('--radius-radius-lg: 16px;')
+  })
+
+  it('exports Next.js client components and standalone HTML + CSS documents', () => {
+    const frame: CanvasFrame = {
+      id: 'f1',
+      name: 'Pricing',
+      x: 0,
+      y: 0,
+      width: 960,
+      height: 600,
+      background: '#ffffff'
+    }
+    const elements: CanvasElement[] = [
+      {
+        id: 'b1',
+        frameId: 'f1',
+        type: 'button',
+        name: 'Buy',
+        x: 40,
+        y: 40,
+        width: 140,
+        height: 44,
+        text: 'Upgrade',
+        color: '#ffffff',
+        background: '#6f5be8',
+        linkFrameId: 'f2'
+      }
+    ]
+
+    const nextCode = exportFrameToNextJs(frame, elements)
+    expect(nextCode.startsWith("'use client'")).toBe(true)
+    expect(nextCode).toContain('export function Pricing')
+
+    const htmlCode = exportFrameToHtmlCss(frame, elements)
+    expect(htmlCode).toContain('<!doctype html>')
+    expect(htmlCode).toContain('<title>Pricing</title>')
+    expect(htmlCode).toContain('>Upgrade</button>')
   })
 })

@@ -58,10 +58,17 @@ export type ScaleToken = {
   value: number
 }
 
+export type AssistantSettings = {
+  enabled: boolean
+  endpointUrl: string
+  model: string
+}
+
 export type WorkspaceSettings = {
   workspaceName: string
   theme: 'system' | 'light' | 'dark'
   confirmDelete: boolean
+  assistant?: AssistantSettings
 }
 
 export type WorkspaceData = {
@@ -302,10 +309,19 @@ export function normalizeCanvasDocument(saved: unknown, fallbackTitle?: string):
 
 export function normalizeSettings(saved: unknown): WorkspaceSettings {
   if (!isRecord(saved)) return defaultSettings
+  const rawAssistant = isRecord(saved.assistant) ? saved.assistant : null
+  const assistant: AssistantSettings | undefined = rawAssistant
+    ? {
+        enabled: typeof rawAssistant.enabled === 'boolean' ? rawAssistant.enabled : false,
+        endpointUrl: typeof rawAssistant.endpointUrl === 'string' ? rawAssistant.endpointUrl.trim() : '',
+        model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : ''
+      }
+    : undefined
   return {
     workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
     theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
-    confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete
+    confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete,
+    ...(assistant ? { assistant } : {})
   }
 }
 

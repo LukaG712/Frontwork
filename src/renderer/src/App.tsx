@@ -155,6 +155,17 @@ function App() {
     updateTokens(tokens.map((token) => token.id === id ? { ...token, value } : token))
   }
 
+  function importW3cTokens(imported: { colorTokens: ColorToken[]; spacingTokens: { id: string; name: string; value: number }[]; radiusTokens: { id: string; name: string; value: number }[] }) {
+    const nextColors = [...imported.colorTokens, ...tokens]
+    const nextSpacing = [...imported.spacingTokens, ...spacingTokens]
+    const nextRadius = [...imported.radiusTokens, ...radiusTokens]
+    setTokens(nextColors)
+    setSpacingTokens(nextSpacing)
+    setRadiusTokens(nextRadius)
+    saveColorTokens(nextColors)
+    syncLibrariesToDisk(components, nextColors, nextSpacing, nextRadius)
+  }
+
   function insertComponent(component: LibraryComponent) {
     setPendingComponent(component)
     setActiveView('Canvas')
@@ -250,6 +261,7 @@ function App() {
             onInsertComponent={insertComponent}
             onCreateToken={createToken}
             onUpdateToken={updateTokenValue}
+            onImportW3cTokens={importW3cTokens}
             onDeleteToken={(token) => updateTokens(tokens.filter((item) => item.id !== token.id))}
           />
         ) : (
