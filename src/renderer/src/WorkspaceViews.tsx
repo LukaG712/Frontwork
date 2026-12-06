@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { ColorToken, LibraryComponent, Project, WorkspaceSettings } from './workspace'
+import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
 
 type ProjectsViewProps = {
   projects: Project[]
@@ -42,14 +42,28 @@ export function ProjectsView({ projects, onCreate, onOpen, onRename, onDelete }:
 type LibrariesViewProps = {
   components: LibraryComponent[]
   tokens: ColorToken[]
+  spacingTokens?: ScaleToken[]
+  radiusTokens?: ScaleToken[]
   onCreateComponent: (name: string) => void
   onDeleteComponent: (component: LibraryComponent) => void
   onInsertComponent: (component: LibraryComponent) => void
   onCreateToken: (name: string, value: string) => void
+  onUpdateToken?: (id: string, value: string) => void
   onDeleteToken: (token: ColorToken) => void
 }
 
-export function LibrariesView({ components, tokens, onCreateComponent, onDeleteComponent, onInsertComponent, onCreateToken, onDeleteToken }: LibrariesViewProps) {
+export function LibrariesView({
+  components,
+  tokens,
+  spacingTokens = [],
+  radiusTokens = [],
+  onCreateComponent,
+  onDeleteComponent,
+  onInsertComponent,
+  onCreateToken,
+  onUpdateToken,
+  onDeleteToken
+}: LibrariesViewProps) {
   const [componentName, setComponentName] = useState('')
   const [tokenName, setTokenName] = useState('')
   const [tokenValue, setTokenValue] = useState('#6f5be8')
@@ -73,7 +87,7 @@ export function LibrariesView({ components, tokens, onCreateComponent, onDeleteC
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and color tokens to reuse across your designs.</p></div>
+        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and design tokens to reuse across your designs.</p></div>
       </header>
       <section className="workspace-section" aria-labelledby="components-heading">
         <div className="workspace-section-heading"><div><h2 id="components-heading">Components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
@@ -83,24 +97,53 @@ export function LibrariesView({ components, tokens, onCreateComponent, onDeleteC
         </form>
         {components.length ? <div className="library-component-grid">{components.map((component) => (
           <article className="library-component-card" key={component.id}>
-            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70) }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
+            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70), borderRadius: component.borderRadius }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
             <div className="library-component-details"><strong>{component.name}</strong><span>{component.type} · {component.width} × {component.height}</span><div><button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button><button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button></div></div>
           </article>
         ))}</div> : <p className="empty-inline">No components saved yet. Create one or save a selected canvas layer.</p>}
       </section>
       <section className="workspace-section" aria-labelledby="tokens-heading">
-        <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>A small palette of reusable colors for your workspace.</p></div></div>
+        <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>Edit a token color to update every linked layer across your designs.</p></div></div>
         <form className="inline-create-form token-create-form" onSubmit={createToken}>
           <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Token name" placeholder="Token name" value={tokenName} onChange={(event) => setTokenName(event.target.value)} /></label>
           <label className="token-color-input"><span>Color</span><input aria-label="Token value" type="color" value={tokenValue} onChange={(event) => setTokenValue(event.target.value)} /></label>
           <button className="secondary-button" type="submit" disabled={!tokenName.trim()}>Add color token</button>
         </form>
         <div className="token-grid">{tokens.map((token) => <article className="token-card" key={token.id}>
-          <span className="token-swatch" style={{ backgroundColor: token.value }} />
+          {onUpdateToken ? (
+            <input
+              type="color"
+              className="token-swatch-input"
+              aria-label={`Edit color for ${token.name}`}
+              value={token.value}
+              onChange={(event) => onUpdateToken(token.id, event.target.value)}
+            />
+          ) : (
+            <span className="token-swatch" style={{ backgroundColor: token.value }} />
+          )}
           <div className="token-copy"><strong>{token.name}</strong><code>{token.value}</code></div>
           <button className="icon-text-button" aria-label={`Delete token ${token.name}`} onClick={() => onDeleteToken(token)}>Remove</button>
         </article>)}</div>
       </section>
+      {(spacingTokens.length > 0 || radiusTokens.length > 0) && (
+        <section className="workspace-section" aria-labelledby="scale-tokens-heading">
+          <div className="workspace-section-heading"><div><h2 id="scale-tokens-heading">Spacing &amp; Radius tokens</h2><p>Reusable scale values exported directly into Tailwind CSS variables.</p></div></div>
+          <div className="token-grid">
+            {spacingTokens.map((token) => (
+              <article className="token-card" key={token.id}>
+                <span className="token-scale-badge">↔</span>
+                <div className="token-copy"><strong>{token.name}</strong><code>{token.value}px</code></div>
+              </article>
+            ))}
+            {radiusTokens.map((token) => (
+              <article className="token-card" key={token.id}>
+                <span className="token-scale-badge" style={{ borderRadius: Math.min(token.value, 14) }}>▢</span>
+                <div className="token-copy"><strong>{token.name}</strong><code>{token.value}px</code></div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

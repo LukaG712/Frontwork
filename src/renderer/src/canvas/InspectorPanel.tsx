@@ -1,10 +1,26 @@
-import type { CanvasElement, CanvasFrame, ColorToken, ImageFit, LibraryComponent } from '../../../shared/schema'
+import {
+  FRAME_PRESETS,
+  resolveColorToken,
+  type AlignItems,
+  type CanvasElement,
+  type CanvasFrame,
+  type ColorToken,
+  type FontWeight,
+  type ImageFit,
+  type JustifyContent,
+  type LayoutMode,
+  type LibraryComponent,
+  type ScaleToken,
+  type ShadowSize,
+  type TextAlign
+} from '../../../shared/schema'
 
 type InspectorPanelProps = {
   selectedElement?: CanvasElement
   selectedFrame?: CanvasFrame
-  frameCount: number
+  allFrames: CanvasFrame[]
   colorTokens?: ColorToken[]
+  radiusTokens?: ScaleToken[]
   onUpdateElement: (id: string, changes: Partial<CanvasElement>) => void
   onUpdateFrame: (id: string, changes: Partial<CanvasFrame>) => void
   onDeleteSelection: () => void
@@ -29,14 +45,25 @@ function getElementIcon(type: CanvasElement['type']) {
 export function InspectorPanel({
   selectedElement,
   selectedFrame,
-  frameCount,
+  allFrames,
   colorTokens,
+  radiusTokens,
   onUpdateElement,
   onUpdateFrame,
   onDeleteSelection,
   onDuplicateSelection,
   onSaveComponent
 }: InspectorPanelProps) {
+  const resolvedElementColor = selectedElement
+    ? resolveColorToken(selectedElement.colorTokenId, selectedElement.color, colorTokens)
+    : '#292735'
+  const resolvedElementFill = selectedElement
+    ? resolveColorToken(selectedElement.fillTokenId, selectedElement.background, colorTokens)
+    : '#ffffff'
+  const resolvedFrameBg = selectedFrame
+    ? resolveColorToken(selectedFrame.backgroundTokenId, selectedFrame.background, colorTokens)
+    : '#ffffff'
+
   return (
     <aside className="canvas-panel canvas-inspector-panel" aria-label="Properties">
       <div className="canvas-panel-heading"><span>Properties</span></div>
@@ -46,6 +73,19 @@ export function InspectorPanel({
             <span className="canvas-property-icon">{getElementIcon(selectedElement.type)}</span>
             {selectedElement.name}
           </div>
+
+          {selectedElement.componentId && (
+            <div className="instance-badge">
+              <span>Linked instance</span>
+              <button
+                type="button"
+                className="icon-text-button"
+                onClick={() => onUpdateElement(selectedElement.id, { componentId: undefined })}
+              >
+                Detach instance
+              </button>
+            </div>
+          )}
 
           <label className="canvas-field canvas-field-stack">
             <span>Layer name</span>
@@ -86,14 +126,13 @@ export function InspectorPanel({
               <span>{selectedElement.type === 'text' ? 'Apply color token to text' : 'Apply color token to fill'}</span>
               <select
                 aria-label={selectedElement.type === 'text' ? 'Apply color token to text' : 'Apply color token to fill'}
-                value=""
+                value={selectedElement.type === 'text' ? (selectedElement.colorTokenId ?? '') : (selectedElement.fillTokenId ?? '')}
                 onChange={(event) => {
                   const token = colorTokens.find((item) => item.id === event.target.value)
-                  if (token) {
-                    onUpdateElement(
-                      selectedElement.id,
-                      selectedElement.type === 'text' ? { color: token.value } : { background: token.value }
-                    )
+                  if (selectedElement.type === 'text') {
+                    onUpdateElement(selectedElement.id, token ? { color: token.value, colorTokenId: token.id } : { colorTokenId: undefined })
+                  } else {
+                    onUpdateElement(selectedElement.id, token ? { background: token.value, fillTokenId: token.id } : { fillTokenId: undefined })
                   }
                 }}
               >
@@ -145,6 +184,93 @@ export function InspectorPanel({
             </label>
           </div>
 
+          {(selectedElement.type === 'text' || selectedElement.type === 'button') && (
+            <div className="canvas-field-grid">
+              <label className="canvas-field">
+                <span>Font size</span>
+                <input
+                  aria-label="Font size"
+                  type="number"
+                  min="8"
+                  max="120"
+                  value={selectedElement.fontSize ?? (selectedElement.type === 'button' ? 13 : 15)}
+                  onChange={(event) => updateDimension(event.target.value, (fontSize) => onUpdateElement(selectedElement.id, { fontSize }))}
+                />
+              </label>
+              <label className="canvas-field">
+                <span>Weight</span>
+                <select
+                  aria-label="Font weight"
+                  value={selectedElement.fontWeight ?? (selectedElement.type === 'button' ? '600' : '400')}
+                  onChange={(event) => onUpdateElement(selectedElement.id, { fontWeight: event.target.value as FontWeight })}
+                >
+                  <option value="400">Regular</option>
+                  <option value="500">Medium</option>
+                  <option value="600">Semibold</option>
+                  <option value="700">Bold</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {selectedElement.type === 'text' && (
+            <label className="canvas-field">
+              <span>Text align</span>
+              <select
+                aria-label="Text align"
+                value={selectedElement.textAlign ?? 'left'}
+                onChange={(event) => onUpdateElement(selectedElement.id, { textAlign: event.target.value as TextAlign })}
+              >
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          )}
+
+          <div className="canvas-field-grid">
+            <label className="canvas-field">
+              <span>Radius</span>
+              <input
+                aria-label="Border radius"
+                type="number"
+                min="0"
+                value={selectedElement.borderRadius ?? (selectedElement.type === 'button' ? 7 : 4)}
+                onChange={(event) => updateDimension(event.target.value, (borderRadius) => onUpdateElement(selectedElement.id, { borderRadius, radiusTokenId: undefined }), true)}
+              />
+            </label>
+            <label className="canvas-field">
+              <span>Shadow</span>
+              <select
+                aria-label="Shadow"
+                value={selectedElement.shadow ?? 'none'}
+                onChange={(event) => onUpdateElement(selectedElement.id, { shadow: event.target.value as ShadowSize })}
+              >
+                <option value="none">None</option>
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
+              </select>
+            </label>
+          </div>
+
+          {radiusTokens && radiusTokens.length > 0 && (
+            <label className="canvas-field">
+              <span>Radius token</span>
+              <select
+                aria-label="Radius token"
+                value={selectedElement.radiusTokenId ?? ''}
+                onChange={(event) => {
+                  const token = radiusTokens.find((item) => item.id === event.target.value)
+                  onUpdateElement(selectedElement.id, token ? { borderRadius: token.value, radiusTokenId: token.id } : { radiusTokenId: undefined })
+                }}
+              >
+                <option value="">Custom radius</option>
+                {radiusTokens.map((token) => <option value={token.id} key={token.id}>{token.name} ({token.value}px)</option>)}
+              </select>
+            </label>
+          )}
+
           <label className="canvas-field">
             <span>Opacity ({Math.round((selectedElement.opacity ?? 1) * 100)}%)</span>
             <input
@@ -162,8 +288,8 @@ export function InspectorPanel({
               <span>Text color</span>
               <input
                 type="color"
-                value={selectedElement.color}
-                onChange={(event) => onUpdateElement(selectedElement.id, { color: event.target.value })}
+                value={resolvedElementColor}
+                onChange={(event) => onUpdateElement(selectedElement.id, { color: event.target.value, colorTokenId: undefined })}
               />
             </label>
           )}
@@ -173,9 +299,25 @@ export function InspectorPanel({
               <span>Fill</span>
               <input
                 type="color"
-                value={selectedElement.background === 'transparent' ? '#ffffff' : selectedElement.background}
-                onChange={(event) => onUpdateElement(selectedElement.id, { background: event.target.value })}
+                value={resolvedElementFill === 'transparent' ? '#ffffff' : resolvedElementFill}
+                onChange={(event) => onUpdateElement(selectedElement.id, { background: event.target.value, fillTokenId: undefined })}
               />
+            </label>
+          )}
+
+          {allFrames.length > 1 && (
+            <label className="canvas-field">
+              <span>Prototype link (on click)</span>
+              <select
+                aria-label="Prototype link"
+                value={selectedElement.linkFrameId ?? ''}
+                onChange={(event) => onUpdateElement(selectedElement.id, { linkFrameId: event.target.value || undefined })}
+              >
+                <option value="">No link</option>
+                {allFrames.filter((f) => f.id !== selectedElement.frameId).map((frame) => (
+                  <option value={frame.id} key={frame.id}>Navigate to {frame.name}</option>
+                ))}
+              </select>
             </label>
           )}
 
@@ -190,10 +332,13 @@ export function InspectorPanel({
                 text: selectedElement.text,
                 width: selectedElement.width,
                 height: selectedElement.height,
-                color: selectedElement.color,
-                background: selectedElement.background,
+                color: resolvedElementColor,
+                background: resolvedElementFill,
                 imageUrl: selectedElement.imageUrl,
-                imageFit: selectedElement.imageFit
+                imageFit: selectedElement.imageFit,
+                fontSize: selectedElement.fontSize,
+                fontWeight: selectedElement.fontWeight,
+                borderRadius: selectedElement.borderRadius
               })}
             >
               Save as library component
@@ -216,6 +361,22 @@ export function InspectorPanel({
               onChange={(event) => onUpdateFrame(selectedFrame.id, { name: event.target.value })}
             />
           </label>
+          <label className="canvas-field">
+            <span>Viewport preset</span>
+            <select
+              aria-label="Viewport preset"
+              value=""
+              onChange={(event) => {
+                const preset = FRAME_PRESETS.find((item) => item.id === event.target.value)
+                if (preset) onUpdateFrame(selectedFrame.id, { width: preset.width, height: preset.height })
+              }}
+            >
+              <option value="">Choose a preset</option>
+              {FRAME_PRESETS.map((preset) => (
+                <option value={preset.id} key={preset.id}>{preset.name} ({preset.width} × {preset.height})</option>
+              ))}
+            </select>
+          </label>
           <div className="canvas-field-grid">
             <label className="canvas-field">
               <span>Width</span>
@@ -236,12 +397,78 @@ export function InspectorPanel({
               />
             </label>
           </div>
+          <label className="canvas-field">
+            <span>Layout mode</span>
+            <select
+              aria-label="Layout mode"
+              value={selectedFrame.layoutMode ?? 'free'}
+              onChange={(event) => onUpdateFrame(selectedFrame.id, { layoutMode: event.target.value as LayoutMode })}
+            >
+              <option value="free">Freeform (Absolute)</option>
+              <option value="flex-col">Auto-layout (Vertical)</option>
+              <option value="flex-row">Auto-layout (Horizontal)</option>
+            </select>
+          </label>
+          {selectedFrame.layoutMode && selectedFrame.layoutMode !== 'free' && (
+            <>
+              <div className="canvas-field-grid">
+                <label className="canvas-field">
+                  <span>Gap</span>
+                  <input
+                    aria-label="Layout gap"
+                    type="number"
+                    min="0"
+                    value={selectedFrame.gap ?? 16}
+                    onChange={(event) => updateDimension(event.target.value, (gap) => onUpdateFrame(selectedFrame.id, { gap }), true)}
+                  />
+                </label>
+                <label className="canvas-field">
+                  <span>Padding</span>
+                  <input
+                    aria-label="Layout padding"
+                    type="number"
+                    min="0"
+                    value={selectedFrame.padding ?? 24}
+                    onChange={(event) => updateDimension(event.target.value, (padding) => onUpdateFrame(selectedFrame.id, { padding }), true)}
+                  />
+                </label>
+              </div>
+              <div className="canvas-field-grid">
+                <label className="canvas-field">
+                  <span>Align</span>
+                  <select
+                    aria-label="Align items"
+                    value={selectedFrame.alignItems ?? 'flex-start'}
+                    onChange={(event) => onUpdateFrame(selectedFrame.id, { alignItems: event.target.value as AlignItems })}
+                  >
+                    <option value="flex-start">Start</option>
+                    <option value="center">Center</option>
+                    <option value="flex-end">End</option>
+                    <option value="stretch">Stretch</option>
+                  </select>
+                </label>
+                <label className="canvas-field">
+                  <span>Justify</span>
+                  <select
+                    aria-label="Justify content"
+                    value={selectedFrame.justifyContent ?? 'flex-start'}
+                    onChange={(event) => onUpdateFrame(selectedFrame.id, { justifyContent: event.target.value as JustifyContent })}
+                  >
+                    <option value="flex-start">Start</option>
+                    <option value="center">Center</option>
+                    <option value="flex-end">End</option>
+                    <option value="space-between">Space between</option>
+                  </select>
+                </label>
+              </div>
+            </>
+          )}
           <label className="canvas-field canvas-color-field">
             <span>Background</span>
             <input
               type="color"
-              value={selectedFrame.background}
-              onChange={(event) => onUpdateFrame(selectedFrame.id, { background: event.target.value })}
+              value={resolvedFrameBg}
+              onChange={(event) => onUpdateFrame(selectedFrame.id, { background: event.target.value, backgroundTokenId: undefined })}
             />
           </label>
           {colorTokens && colorTokens.length > 0 && (
@@ -249,10 +476,10 @@ export function InspectorPanel({
               <span>Apply color token to frame</span>
               <select
                 aria-label="Apply color token to frame"
-                value=""
+                value={selectedFrame.backgroundTokenId ?? ''}
                 onChange={(event) => {
                   const token = colorTokens.find((item) => item.id === event.target.value)
-                  if (token) onUpdateFrame(selectedFrame.id, { background: token.value })
+                  onUpdateFrame(selectedFrame.id, token ? { background: token.value, backgroundTokenId: token.id } : { backgroundTokenId: undefined })
                 }}
               >
                 <option value="">Choose a token</option>
@@ -260,7 +487,7 @@ export function InspectorPanel({
               </select>
             </label>
           )}
-          <button className="canvas-delete-button" onClick={onDeleteSelection} disabled={frameCount <= 1}>
+          <button className="canvas-delete-button" onClick={onDeleteSelection} disabled={allFrames.length <= 1}>
             Delete frame <span aria-hidden="true">⌫</span>
           </button>
         </div>

@@ -2,6 +2,22 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-06 — Milestone 2: Design system, auto-layout, prototyping, and React + Tailwind export
+
+### Changes
+
+- Extended `src/shared/schema.ts` with responsive frame presets, Flexbox auto-layout (`flex-row`, `flex-col`, `gap`, `padding`, `alignItems`, `justifyContent`), typography (`fontSize`, `fontWeight`, `textAlign`), border radius, shadows, scale tokens (`spacingTokens`, `radiusTokens`), linked token IDs, component instance links, and prototype click links (`linkFrameId`).
+- Added deterministic React + Tailwind JSX and Tailwind v4 `@theme` CSS token exporter (`src/shared/exportReactTailwind.ts` + tests) and the interactive `ExportModal` (`src/renderer/src/canvas/ExportModal.tsx`).
+- Upgraded `InspectorPanel.tsx`, `CanvasEditor.tsx`, `WorkspaceViews.tsx`, `workspace.ts`, and `App.tsx` with live token propagation (editable color swatches), linked component detach, auto-layout preview reflow, and clickable prototype navigation in Design Preview.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build` executed and verified green.
+
+### Handoff
+
+- Next up per the build plan: Milestone 3 (side-by-side live React + Vite + Tailwind frames, `<webview>` element selection, Babel + Tailwind AST code patcher, diff review modal, and external file watcher).
+
 ## 2026-12-06 — Milestone 1: File-backed storage, canvas engine upgrades, and Windows packaging
 
 ### Changes

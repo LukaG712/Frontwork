@@ -305,4 +305,31 @@ describe('CanvasEditor interactions', () => {
     expect((screen.getByLabelText('Design name') as HTMLInputElement).value).toBe('Legacy Design')
     expect(screen.getByRole('button', { name: 'Title, select and drag' }).textContent).toBe('Migrated!')
   })
+
+  it('supports prototype link navigation in Design Preview and React + Tailwind export', async () => {
+    const user = userEvent.setup()
+    render(<CanvasEditor />)
+
+    // Add a second frame, then select Frame 1 and add a button linking to Frame 2
+    await user.click(screen.getByTitle('Add frame'))
+    await user.click(screen.getByRole('button', { name: 'Desktop' }))
+    await user.click(screen.getByTitle('Add button'))
+
+    const linkSelect = screen.getByLabelText('Prototype link') as HTMLSelectElement
+    const targetOption = Array.from(linkSelect.options).find((opt) => opt.text.includes('Frame 2'))!
+    await user.selectOptions(linkSelect, targetOption.value)
+
+    // Verify clicking the button in Design Preview navigates to Frame 2
+    await user.click(screen.getByRole('button', { name: 'Preview design' }))
+    expect(screen.getByRole('article', { name: 'Live preview page: Desktop' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Button' }))
+    expect(screen.getByRole('article', { name: 'Live preview page: Frame 2' })).toBeTruthy()
+
+    // Open Export modal and verify generated React + Tailwind code
+    await user.click(screen.getByRole('button', { name: 'Edit design' }))
+    await user.click(screen.getByRole('button', { name: 'Desktop' }))
+    await user.click(screen.getByRole('button', { name: 'Export code' }))
+    expect(screen.getByRole('dialog', { name: 'Export design' }).textContent).toContain('export function Desktop')
+    expect(screen.getByRole('dialog', { name: 'Export design' }).textContent).toContain('onNavigate?.(')
+  })
 })

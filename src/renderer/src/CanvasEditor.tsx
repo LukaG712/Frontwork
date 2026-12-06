@@ -1,21 +1,48 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
 import {
   createDefaultDocument,
   createDefaultPage,
   normalizeCanvasDocument,
+  resolveColorToken,
+  resolveScaleToken,
   type CanvasDocument,
   type CanvasElement,
   type CanvasFrame,
   type CanvasPage,
   type ColorToken,
   type LibraryComponent,
-  type RecoverySnapshot
+  type RecoverySnapshot,
+  type ScaleToken,
+  type ShadowSize
 } from '../../shared/schema'
+import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
 import { InspectorPanel } from './canvas/InspectorPanel'
 import { LayersPanel, type Selection } from './canvas/LayersPanel'
+
+function getShadowCss(shadow?: ShadowSize): string | undefined {
+  if (shadow === 'sm') return '0 1px 3px rgba(24, 20, 40, 0.14)'
+  if (shadow === 'md') return '0 6px 16px rgba(24, 20, 40, 0.16)'
+  if (shadow === 'lg') return '0 14px 32px rgba(24, 20, 40, 0.22)'
+  return undefined
+}
+
+function getFrameContentStyle(frame: CanvasFrame): CSSProperties {
+  if (frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col') {
+    return {
+      display: 'flex',
+      flexDirection: frame.layoutMode === 'flex-row' ? 'row' : 'column',
+      gap: frame.gap ?? 16,
+      padding: frame.padding ?? 24,
+      alignItems: frame.alignItems ?? 'flex-start',
+      justifyContent: frame.justifyContent ?? 'flex-start',
+      flexWrap: 'wrap'
+    }
+  }
+  return {}
+}
 
 type DragState =
   | ({ mode: 'move' } & Selection & { pointerX: number; pointerY: number; originX: number; originY: number })
@@ -80,12 +107,14 @@ type CanvasEditorProps = {
   projectTitle?: string
   insertComponent?: LibraryComponent | null
   colorTokens?: ColorToken[]
+  spacingTokens?: ScaleToken[]
+  radiusTokens?: ScaleToken[]
   onComponentInserted?: () => void
   onTitleChange?: (title: string) => void
   onSaveComponent?: (component: Omit<LibraryComponent, 'id'>) => void
 }
 
-function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, onComponentInserted, onTitleChange, onSaveComponent }: CanvasEditorProps = {}) {
+function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, spacingTokens, radiusTokens, onComponentInserted, onTitleChange, onSaveComponent }: CanvasEditorProps = {}) {
   const storageProjectId = projectId ?? 'scratch'
   const documentStorageKey = projectId ? `frontwork.project.${projectId}.canvas.v1` : storageKey
   const websitePreviewStorageKey = projectId ? `frontwork.project.${projectId}.preview-url.v1` : 'frontwork.preview.url.v1'
@@ -102,6 +131,7 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const [spacePressed, setSpacePressed] = useState(false)
   const [previewMode, setPreviewMode] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [previewSource, setPreviewSource] = useState<PreviewSource>('design')
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop')
   const [websitePreviewUrl, setWebsitePreviewUrl] = useState(() => loadWebsitePreviewUrl(websitePreviewStorageKey))
@@ -343,6 +373,7 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
     const element: CanvasElement = {
       ...insertComponent,
       id: createId(insertComponent.type),
+      componentId: insertComponent.id,
       frameId: frame.id,
       name: insertComponent.name,
       x: 64 + count * 24,
@@ -710,14 +741,24 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
           <button className="canvas-action-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history)} onClick={redo}><span>↷</span></button>
         </div>
 
-        <button
-          className="canvas-action-button preview-mode-button"
-          aria-label={previewMode ? 'Edit design' : 'Preview design'}
-          aria-pressed={previewMode}
-          onClick={() => setPreviewMode((current) => !current)}
-        >
-          <span aria-hidden="true">{previewMode ? '▧' : '▶'}</span>{previewMode ? 'Edit design' : 'Preview'}
-        </button>
+        <div className="canvas-toolbar-right">
+          <button
+            className="canvas-action-button"
+            aria-label="Export code"
+            title="Export React + Tailwind code"
+            onClick={() => setExportOpen(true)}
+          >
+            <span aria-hidden="true">⇪</span> Export
+          </button>
+          <button
+            className="canvas-action-button preview-mode-button"
+            aria-label={previewMode ? 'Edit design' : 'Preview design'}
+            aria-pressed={previewMode}
+            onClick={() => setPreviewMode((current) => !current)}
+          >
+            <span aria-hidden="true">{previewMode ? '▧' : '▶'}</span>{previewMode ? 'Edit design' : 'Preview'}
+          </button>
+        </div>
 
         <div className="canvas-zoom-controls" aria-label="Canvas zoom controls">
           <button aria-label="Zoom out" onClick={() => setZoom((current) => Math.max(0.3, Math.round((current - 0.1) * 10) / 10))}>−</button>
@@ -834,41 +875,69 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
                 </div>}
               </div>
               {previewSource === 'design' ? <div className="preview-viewport">
-                  {previewFrame && <article
-                    className="preview-page"
-                    aria-label={`Live preview page: ${previewFrame.name}`}
-                    style={{ width: previewWidth, height: previewFrame.height, backgroundColor: previewFrame.background }}
-                  >
-                    {elements.filter((element) => element.frameId === previewFrame.id && element.visible !== false).map((element) => {
-                      const layerStyle = {
-                        left: element.x,
-                        top: element.y,
-                        width: element.width,
-                        height: element.height,
-                        color: element.color,
-                        opacity: element.opacity ?? 1,
-                        backgroundColor: element.type === 'text' ? 'transparent' : element.background
-                      }
-                      if (element.type === 'button') {
-                        return <button type="button" className="preview-layer preview-button" key={element.id} style={layerStyle}>{element.text}</button>
-                      }
-                      if (element.type === 'image') {
-                        return (
-                          <div className="preview-layer preview-image" key={element.id} style={layerStyle}>
-                            {element.imageUrl ? <img src={element.imageUrl} alt={element.name} style={{ objectFit: element.imageFit ?? 'cover' }} /> : <span>Image</span>}
-                          </div>
-                        )
-                      }
-                      return <div
-                        className={`preview-layer preview-${element.type}`}
-                        key={element.id}
-                        style={layerStyle}
-                        aria-hidden={element.type === 'rectangle'}
+                  {previewFrame && (() => {
+                    const isFlex = previewFrame.layoutMode === 'flex-row' || previewFrame.layoutMode === 'flex-col'
+                    const resolvedFrameBg = resolveColorToken(previewFrame.backgroundTokenId, previewFrame.background, colorTokens)
+                    return (
+                      <article
+                        className="preview-page"
+                        aria-label={`Live preview page: ${previewFrame.name}`}
+                        style={{
+                          width: previewWidth,
+                          minHeight: previewFrame.height,
+                          height: isFlex ? 'auto' : previewFrame.height,
+                          backgroundColor: resolvedFrameBg,
+                          ...getFrameContentStyle(previewFrame)
+                        }}
                       >
-                        {element.type === 'text' ? element.text : null}
-                      </div>
-                    })}
-                  </article>}
+                        {elements.filter((element) => element.frameId === previewFrame.id && element.visible !== false).map((element) => {
+                          const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
+                          const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
+                          const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
+                          const layerStyle: CSSProperties = {
+                            position: isFlex ? 'relative' : 'absolute',
+                            left: isFlex ? undefined : element.x,
+                            top: isFlex ? undefined : element.y,
+                            width: element.width,
+                            height: element.height,
+                            maxWidth: isFlex ? '100%' : undefined,
+                            color: resolvedColor,
+                            opacity: element.opacity ?? 1,
+                            fontSize: element.fontSize,
+                            fontWeight: element.fontWeight,
+                            textAlign: element.textAlign,
+                            borderRadius: resolvedRadius,
+                            boxShadow: getShadowCss(element.shadow),
+                            backgroundColor: element.type === 'text' ? 'transparent' : resolvedFill,
+                            cursor: element.linkFrameId ? 'pointer' : undefined
+                          }
+                          const handlePrototypeClick = element.linkFrameId
+                            ? () => select({ type: 'frame', id: element.linkFrameId! })
+                            : undefined
+
+                          if (element.type === 'button') {
+                            return <button type="button" className="preview-layer preview-button" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
+                          }
+                          if (element.type === 'image') {
+                            return (
+                              <div className="preview-layer preview-image" key={element.id} style={layerStyle} onClick={handlePrototypeClick}>
+                                {element.imageUrl ? <img src={element.imageUrl} alt={element.name} style={{ objectFit: element.imageFit ?? 'cover' }} /> : <span>Image</span>}
+                              </div>
+                            )
+                          }
+                          return <div
+                            className={`preview-layer preview-${element.type}`}
+                            key={element.id}
+                            style={layerStyle}
+                            aria-hidden={element.type === 'rectangle' && !element.linkFrameId}
+                            onClick={handlePrototypeClick}
+                          >
+                            {element.type === 'text' ? element.text : null}
+                          </div>
+                        })}
+                      </article>
+                    )
+                  })()}
                 </div> : <div className="website-preview-content">
                   {websitePreviewError && <p className="website-preview-error" role="alert">{websitePreviewError}</p>}
                   {websitePreviewUrl ? <iframe
@@ -895,37 +964,52 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
               >
                 {frames.map((frame) => {
                   const isFrameSelected = selection?.type === 'frame' && selection.id === frame.id
+                  const isFlex = frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col'
+                  const resolvedFrameBg = resolveColorToken(frame.backgroundTokenId, frame.background, colorTokens)
                   const frameElements = elements.filter((element) => element.frameId === frame.id && element.visible !== false)
-                  const showGuidesForFrame = drag?.mode === 'move' && drag.type === 'element' && selectedFrame?.id === frame.id
+                  const showGuidesForFrame = !isFlex && drag?.mode === 'move' && drag.type === 'element' && selectedFrame?.id === frame.id
 
                   return (
                     <article
                       className={`canvas-frame${isFrameSelected ? ' selected' : ''}`}
                       key={frame.id}
-                      style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height, backgroundColor: frame.background }}
+                      style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height, backgroundColor: resolvedFrameBg }}
                       aria-label={`${frame.name} frame`}
                     >
                       <header
                         className="canvas-frame-header"
                         onPointerDown={(event) => startMoveDrag(event, { type: 'frame', id: frame.id }, frame.x, frame.y)}
                       >
-                        <span>{frame.name}</span><small>{frame.width} × {frame.height}</small>
+                        <span>{frame.name}</span><small>{frame.width} × {frame.height}{isFlex ? ' · Auto-layout' : ''}</small>
                       </header>
-                      <div className="canvas-frame-content" onPointerDown={() => select({ type: 'frame', id: frame.id })}>
+                      <div
+                        className="canvas-frame-content"
+                        style={getFrameContentStyle(frame)}
+                        onPointerDown={() => select({ type: 'frame', id: frame.id })}
+                      >
                         {frameElements.map((element) => {
                           const isElSelected = selection?.type === 'element' && selection.id === element.id
+                          const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
+                          const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
+                          const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
                           return (
                             <div
                               className={`canvas-object object-${element.type}${isElSelected ? ' is-selected' : ''}${element.locked ? ' is-locked' : ''}`}
                               key={element.id}
                               style={{
-                                left: element.x,
-                                top: element.y,
+                                position: isFlex ? 'relative' : 'absolute',
+                                left: isFlex ? undefined : element.x,
+                                top: isFlex ? undefined : element.y,
                                 width: element.width,
                                 height: element.height,
-                                color: element.color,
+                                color: resolvedColor,
                                 opacity: element.opacity ?? 1,
-                                backgroundColor: element.background
+                                fontSize: element.fontSize,
+                                fontWeight: element.fontWeight,
+                                textAlign: element.textAlign,
+                                borderRadius: resolvedRadius,
+                                boxShadow: getShadowCss(element.shadow),
+                                backgroundColor: resolvedFill
                               }}
                               role="button"
                               tabIndex={0}
@@ -1001,8 +1085,9 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
         <InspectorPanel
           selectedElement={selectedElement}
           selectedFrame={selectedFrame}
-          frameCount={frames.length}
+          allFrames={frames}
           colorTokens={colorTokens}
+          radiusTokens={radiusTokens}
           onUpdateElement={updateElement}
           onUpdateFrame={updateFrame}
           onDeleteSelection={deleteSelection}
@@ -1010,6 +1095,18 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, o
           onSaveComponent={onSaveComponent}
         />
       </div>
+
+      {exportOpen && previewFrame && (
+        <ExportModal
+          document={document}
+          frame={previewFrame}
+          elements={elements}
+          colorTokens={colorTokens}
+          spacingTokens={spacingTokens}
+          radiusTokens={radiusTokens}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </section>
   )
 }
