@@ -1,0 +1,94 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+
+beforeEach(() => {
+  window.localStorage.clear()
+  window.frontwork = {
+    platform: 'test',
+    selectDevelopmentProject: async () => null,
+    startDevelopmentServer: async () => ({ ok: false, message: '' }),
+    stopDevelopmentServer: async () => ({ ok: false, message: '' }),
+    getDevelopmentServerStatus: async () => ({ state: 'idle', message: '' }),
+    onDevelopmentServerStatus: () => () => undefined
+  }
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('Frontwork workspace', () => {
+  it('creates, renames, opens, and deletes a saved project', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    await user.click(screen.getByRole('button', { name: 'New project' }))
+    const designName = screen.getByLabelText('Design name') as HTMLInputElement
+    expect(designName.value).toBe('Untitled project')
+    await user.clear(designName)
+    await user.type(designName, 'Portfolio')
+
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    const projectName = screen.getByLabelText('Rename Portfolio') as HTMLInputElement
+    expect(projectName.value).toBe('Portfolio')
+    const savedProjects = JSON.parse(window.localStorage.getItem('frontwork.projects.v1') ?? '[]') as { id: string }[]
+    const previewUrlKey = `frontwork.project.${savedProjects[0].id}.preview-url.v1`
+    window.localStorage.setItem(previewUrlKey, 'http://localhost:4173/')
+    await user.click(screen.getByRole('button', { name: 'Open Portfolio' }))
+    expect((screen.getByLabelText('Design name') as HTMLInputElement).value).toBe('Portfolio')
+
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Portfolio' }))
+    expect(confirm).toHaveBeenCalled()
+    expect(screen.queryByLabelText('Rename Portfolio')).toBeNull()
+    expect(window.localStorage.getItem(previewUrlKey)).toBeNull()
+  })
+
+  it('inserts a reusable library component into a canvas and saves tokens', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Libraries' }))
+    await user.click(screen.getByRole('button', { name: 'Add Primary button to canvas' }))
+    expect(screen.getByRole('button', { name: 'Primary button, select and drag' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Libraries' }))
+    await user.type(screen.getByLabelText('Token name'), 'Accent')
+    await user.click(screen.getByRole('button', { name: 'Add color token' }))
+    expect(screen.getByText('Accent')).toBeTruthy()
+    expect(JSON.parse(window.localStorage.getItem('frontwork.library.tokens.v1') ?? '[]')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'Accent', value: '#6f5be8' })])
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Canvas' }))
+    await user.click(screen.getByTitle('Add text'))
+    const token = JSON.parse(window.localStorage.getItem('frontwork.library.tokens.v1') ?? '[]')[0] as { id: string }
+    await user.selectOptions(screen.getByLabelText('Apply color token to text'), token.id)
+    expect((screen.getByLabelText('Text color') as HTMLInputElement).value).toBe('#6f5be8')
+  })
+
+  it('persists workspace preferences and applies the selected theme', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    await user.clear(screen.getByLabelText('Workspace name'))
+    await user.type(screen.getByLabelText('Workspace name'), 'Studio North')
+    await user.selectOptions(screen.getByLabelText('Color theme'), 'dark')
+    await user.click(screen.getByLabelText('Confirm before deleting projects'))
+
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await waitFor(() => {
+      expect(JSON.parse(window.localStorage.getItem('frontwork.settings.v1') ?? '{}')).toMatchObject({
+        workspaceName: 'Studio North',
+        theme: 'dark',
+        confirmDelete: false
+      })
+    })
+  })
+})

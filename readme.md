@@ -148,4 +148,29 @@ The order below is a proposed sequence. It keeps all the requested capability ar
 
 ## Initial success criteria
 
-The first useful release should let a user create and save a design locally, arrange and edit several frames on a canvas, reuse basic components or styles, and reopen the project without losing work. The product should then extend this same workspace to live project previews and reviewable code edits, rather than making users start over in a separate tool.
+The first useful release should let a user create and save a design locally, arrange and edit several frames on a canvas, reuse basic components or styles, and reopen the project without losing work. The product should then extend this same workspace to live project previews and reviewable code edits, rather than making users start over in a separate tool.
+
+## Initial desktop scaffold
+
+The first implementation is a desktop application built with Electron, React, TypeScript, and Vite. The workspace includes Home, Canvas, Projects, Libraries, and Settings. Projects can be created, renamed, searched, opened, and deleted; each project has a separate canvas document. The canvas supports multiple draggable frames and draggable text, rectangle, and button layers, with a layer list, property inspector, zoom controls, and local autosave. Its design preview renders the selected frame at desktop, tablet, or mobile viewport widths and reflects inspector edits immediately. Website preview can launch a configurable command in a selected local project folder (default `npm run dev`) or connect to an already-running loopback server. Libraries include reusable component presets and color tokens, and selected canvas layers can be saved as components. Settings include the workspace name, light/dark/system appearance, and project-deletion confirmation.
+
+Workspace records, preferences, library data, canvas documents, local preview addresses, and development commands are stored in the renderer's local storage on the device. The standalone design preview renders the canvas model and does not reflow its absolutely positioned layers. In Website preview, choose a local project folder and enter a development server command such as `npm run dev`, `pnpm dev`, or `yarn start`; explicitly confirm before launching it. Frontwork does not install dependencies or edit project files. Commands run in the selected folder with the current user's permissions, so only run commands from projects you trust. A visible stop control ends the launched process, and closing Frontwork also stops it. When loopback output is detected, Frontwork fills the local preview URL automatically; users can also enter an HTTP(S) address on `localhost`, `127.0.0.1`, or `::1` manually. Websites load in a sandboxed iframe, and their URL is stored per design project. Project folders are selected through a native dialog, and the renderer receives only narrow project/server actions rather than filesystem access.
+
+From this directory, install dependencies and start the desktop app with:
+
+```sh
+npm install
+npm run dev
+```
+
+Validate a production build and TypeScript types with:
+
+```sh
+npm run build
+npm run typecheck
+npm test
+```
+
+Automated interaction tests use Vitest, React Testing Library, and jsdom. They cover canvas layer editing, frame management, dragging, zoom, save/restore, project lifecycle, library insertion and color-token persistence, and workspace settings.
+
+The interface uses system fonts and does not fetch assets or fonts from a remote service at runtime.

@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react'
+import type { ColorToken, LibraryComponent, Project, WorkspaceSettings } from './workspace'
+
+type ProjectsViewProps = {
+  projects: Project[]
+  onCreate: () => void
+  onOpen: (project: Project) => void
+  onRename: (id: string, name: string) => void
+  onDelete: (project: Project) => void
+}
+
+export function ProjectsView({ projects, onCreate, onOpen, onRename, onDelete }: ProjectsViewProps) {
+  const [query, setQuery] = useState('')
+  const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.trim().toLowerCase())), [projects, query])
+
+  return (
+    <div className="page-content app-page">
+      <header className="page-heading">
+        <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR WORK</div><h1>Projects</h1><p>Keep your designs together and pick up where you left off.</p></div>
+        <button className="primary-button page-primary-button" onClick={onCreate}><span aria-hidden="true">＋</span> New project</button>
+      </header>
+      <label className="page-search"><span aria-hidden="true">⌕</span><input aria-label="Search projects" placeholder="Search projects" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      {visibleProjects.length > 0 ? (
+        <div className="project-grid">
+          {visibleProjects.map((project) => (
+            <article className="project-card" key={project.id}>
+              <button className="project-preview" onClick={() => onOpen(project)} aria-label={`Preview project ${project.name}`}><span className="project-preview-frame"><i /><i /><i /></span><span className="project-preview-open">Open project ↗</span></button>
+              <div className="project-card-details">
+                <label className="project-name-label"><span className="sr-only">Rename {project.name}</span><input aria-label={`Rename ${project.name}`} value={project.name} onChange={(event) => onRename(project.id, event.target.value)} /></label>
+                <div className="project-card-actions"><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span><button aria-label={`Open ${project.name}`} onClick={() => onOpen(project)}>Open</button><button className="danger-text-button" aria-label={`Delete ${project.name}`} onClick={() => onDelete(project)}>Delete</button></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-workspace"><div className="feature-illustration" aria-hidden="true"><span className="feature-illustration-inner">▤</span></div><h2>{query ? 'No matching projects' : 'Your projects start here'}</h2><p>{query ? 'Try another name or clear the search.' : 'Create a project to give your designs a home.'}</p>{!query && <button className="secondary-button" onClick={onCreate}>Create your first project</button>}</div>
+      )}
+    </div>
+  )
+}
+
+type LibrariesViewProps = {
+  components: LibraryComponent[]
+  tokens: ColorToken[]
+  onCreateComponent: (name: string) => void
+  onDeleteComponent: (component: LibraryComponent) => void
+  onInsertComponent: (component: LibraryComponent) => void
+  onCreateToken: (name: string, value: string) => void
+  onDeleteToken: (token: ColorToken) => void
+}
+
+export function LibrariesView({ components, tokens, onCreateComponent, onDeleteComponent, onInsertComponent, onCreateToken, onDeleteToken }: LibrariesViewProps) {
+  const [componentName, setComponentName] = useState('')
+  const [tokenName, setTokenName] = useState('')
+  const [tokenValue, setTokenValue] = useState('#6f5be8')
+
+  function createComponent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const name = componentName.trim()
+    if (!name) return
+    onCreateComponent(name)
+    setComponentName('')
+  }
+
+  function createToken(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const name = tokenName.trim()
+    if (!name) return
+    onCreateToken(name, tokenValue)
+    setTokenName('')
+  }
+
+  return (
+    <div className="page-content app-page">
+      <header className="page-heading">
+        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns and color tokens to reuse across your designs.</p></div>
+      </header>
+      <section className="workspace-section" aria-labelledby="components-heading">
+        <div className="workspace-section-heading"><div><h2 id="components-heading">Components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
+        <form className="inline-create-form" onSubmit={createComponent}>
+          <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Component name" placeholder="Name a button component" value={componentName} onChange={(event) => setComponentName(event.target.value)} /></label>
+          <button className="secondary-button" type="submit" disabled={!componentName.trim()}>Create component</button>
+        </form>
+        {components.length ? <div className="library-component-grid">{components.map((component) => (
+          <article className="library-component-card" key={component.id}>
+            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70) }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
+            <div className="library-component-details"><strong>{component.name}</strong><span>{component.type} · {component.width} × {component.height}</span><div><button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button><button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button></div></div>
+          </article>
+        ))}</div> : <p className="empty-inline">No components saved yet. Create one or save a selected canvas layer.</p>}
+      </section>
+      <section className="workspace-section" aria-labelledby="tokens-heading">
+        <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>A small palette of reusable colors for your workspace.</p></div></div>
+        <form className="inline-create-form token-create-form" onSubmit={createToken}>
+          <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Token name" placeholder="Token name" value={tokenName} onChange={(event) => setTokenName(event.target.value)} /></label>
+          <label className="token-color-input"><span>Color</span><input aria-label="Token value" type="color" value={tokenValue} onChange={(event) => setTokenValue(event.target.value)} /></label>
+          <button className="secondary-button" type="submit" disabled={!tokenName.trim()}>Add color token</button>
+        </form>
+        <div className="token-grid">{tokens.map((token) => <article className="token-card" key={token.id}>
+          <span className="token-swatch" style={{ backgroundColor: token.value }} />
+          <div className="token-copy"><strong>{token.name}</strong><code>{token.value}</code></div>
+          <button className="icon-text-button" aria-label={`Delete token ${token.name}`} onClick={() => onDeleteToken(token)}>Remove</button>
+        </article>)}</div>
+      </section>
+    </div>
+  )
+}
+
+type SettingsViewProps = {
+  settings: WorkspaceSettings
+  onChange: (settings: WorkspaceSettings) => void
+}
+
+export function SettingsView({ settings, onChange }: SettingsViewProps) {
+  return (
+    <div className="page-content app-page">
+      <header className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PREFERENCES</div><h1>Settings</h1><p>Choose how this local workspace looks and behaves.</p></div></header>
+      <section className="settings-card" aria-label="Workspace preferences">
+        <div className="settings-group"><div><h2>Workspace</h2><p>This name appears in the navigation sidebar.</p></div><label className="settings-field"><span>Workspace name</span><input value={settings.workspaceName} aria-label="Workspace name" maxLength={60} onChange={(event) => onChange({ ...settings, workspaceName: event.target.value })} /></label></div>
+        <div className="settings-group"><div><h2>Appearance</h2><p>Use a light or dark interface, or follow your system setting.</p></div><label className="settings-field"><span>Color theme</span><select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+        <div className="settings-group"><div><h2>Project safety</h2><p>Ask before removing a project and its saved canvas.</p></div><label className="settings-checkbox"><input type="checkbox" checked={settings.confirmDelete} aria-label="Confirm before deleting projects" onChange={(event) => onChange({ ...settings, confirmDelete: event.target.checked })} /><span>Confirm before deleting projects</span></label></div>
+        <div className="settings-local-note"><span className="status-dot" /> Preferences and design documents stay on this device.</div>
+      </section>
+    </div>
+  )
+}

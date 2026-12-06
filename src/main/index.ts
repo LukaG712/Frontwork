@@ -1,0 +1,164 @@
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
+
+const currentDirectory = dirname(fileURLToPath(import.meta.url))
+let selectedProjectDirectory: string | null = null
+let selectedProjectName = ''
+let developmentServer: ChildProcess | null = null
+let developmentServerStarting = false
+let developmentServerStatus: DevelopmentServerStatus = { state: 'idle', message: '' }
+
+function updateDevelopmentServerStatus(status: DevelopmentServerStatus) {
+  developmentServerStatus = status
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('development-server:status', status)
+  }
+}
+
+function stopDevelopmentServer() {
+  const child = developmentServer
+  if (!child) return
+  developmentServer = null
+
+  if (process.platform === 'win32' && child.pid) {
+    const taskkill = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+    taskkill.once('error', () => child.kill())
+  } else if (child.pid && process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, 'SIGTERM')
+    } catch {
+      child.kill('SIGTERM')
+    }
+  } else {
+    child.kill()
+  }
+}
+
+ipcMain.handle('development-server:select-project', async (event) => {
+  if (developmentServer || developmentServerStarting) return { name: selectedProjectName, hasDevScript: false, error: 'Stop the running server before selecting another project.' }
+  const parentWindow = BrowserWindow.fromWebContents(event.sender)
+  if (!parentWindow) return null
+  const result = await dialog.showOpenDialog(parentWindow, { properties: ['openDirectory'] })
+  if (result.canceled || !result.filePaths[0]) return null
+
+  const directory = result.filePaths[0]
+  const name = basename(directory)
+  let hasDevScript = false
+  try {
+    const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as unknown
+    hasDevScript = hasDevelopmentScript(manifest)
+  } catch {
+    // A custom command can run projects without a package.json.
+  }
+  selectedProjectDirectory = directory
+  selectedProjectName = name
+  return { name, hasDevScript }
+})
+
+ipcMain.handle('development-server:start', (_event, value: unknown) => {
+  const command = normalizeDevelopmentCommand(value)
+  if (!command) return { ok: false, message: 'Enter a valid, single-line development server command (up to 1000 characters).' }
+  if (developmentServer || developmentServerStarting) return { ok: false, message: 'A development server is already starting or running.' }
+  if (!selectedProjectDirectory) {
+    return { ok: false, message: 'Choose a project folder first.' }
+  }
+
+  const projectDirectory = selectedProjectDirectory
+  const projectName = selectedProjectName
+  developmentServerStarting = true
+
+  let child: ChildProcess
+  try {
+    child = spawn(command, {
+      cwd: projectDirectory,
+      detached: process.platform !== 'win32',
+      shell: true,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    })
+  } catch (error) {
+    developmentServerStarting = false
+    const message = error instanceof Error ? error.message : 'Unknown process launch error.'
+    updateDevelopmentServerStatus({ state: 'error', message: `Could not start the command: ${message}` })
+    return { ok: false, message: `Could not start the command: ${message}` }
+  }
+  developmentServer = child
+  developmentServerStarting = false
+  updateDevelopmentServerStatus({ state: 'starting', message: `Starting ${command} in ${projectName}…` })
+
+  let recentOutput = ''
+  const inspectOutput = (chunk: Buffer | string) => {
+    if (developmentServer !== child) return
+    recentOutput = `${recentOutput}${chunk.toString()}`.slice(-2000)
+    const url = findLoopbackServerUrl(recentOutput)
+    if (url) updateDevelopmentServerStatus({ state: 'running', message: `Development server ready in ${projectName}.`, url })
+  }
+  child.stdout?.on('data', inspectOutput)
+  child.stderr?.on('data', inspectOutput)
+  child.once('spawn', () => {
+    if (developmentServer === child) updateDevelopmentServerStatus({ state: 'running', message: `Development server command is running in ${projectName}.` })
+  })
+  child.once('error', (error) => {
+    if (developmentServer !== child) return
+    developmentServer = null
+    updateDevelopmentServerStatus({ state: 'error', message: `Could not start the command: ${error.message}` })
+  })
+  child.once('exit', (code, signal) => {
+    if (developmentServer !== child) return
+    developmentServer = null
+    const message = code === 0 ? 'Development server stopped.' : `Development server exited${signal ? ` (${signal})` : ` with code ${code ?? 'unknown'}`}.`
+    updateDevelopmentServerStatus({ state: code === 0 ? 'stopped' : 'error', message })
+  })
+
+  return { ok: true, message: `Starting ${command} in ${projectName}.` }
+})
+
+ipcMain.handle('development-server:stop', () => {
+  if (!developmentServer) return { ok: false, message: 'No development server is running.' }
+  stopDevelopmentServer()
+  updateDevelopmentServerStatus({ state: 'stopped', message: 'Development server stopped.' })
+  return { ok: true, message: 'Development server stopped.' }
+})
+
+ipcMain.handle('development-server:get-status', () => developmentServerStatus)
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1440,
+    height: 960,
+    minWidth: 980,
+    minHeight: 680,
+    title: 'Frontwork',
+    backgroundColor: '#f7f7f9',
+    webPreferences: {
+      preload: join(currentDirectory, '../preload/index.mjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void window.loadURL(process.env.ELECTRON_RENDERER_URL)
+  } else {
+    void window.loadFile(join(currentDirectory, '../renderer/index.html'))
+  }
+}
+
+app.whenReady().then(() => {
+  createWindow()
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', stopDevelopmentServer)
