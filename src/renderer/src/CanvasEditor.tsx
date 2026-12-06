@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
-import type { ChangeSetSummary, DevServerLogEntry } from '../../shared/liveEditing'
+import type { ChangeSetSummary, DevServerLogEntry, SelectedLiveElement, VisualPatchRequest } from '../../shared/liveEditing'
 import {
   createDefaultDocument,
   createDefaultPage,
@@ -23,6 +23,8 @@ import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePrese
 import { InspectorPanel } from './canvas/InspectorPanel'
 import { LayersPanel, type Selection } from './canvas/LayersPanel'
 import { DiffReviewModal } from './live/DiffReviewModal'
+import { LiveElementInspector } from './live/LiveElementInspector'
+import { LiveWebsiteViewport } from './live/LiveWebsiteViewport'
 
 function getShadowCss(shadow?: ShadowSize): string | undefined {
   if (shadow === 'sm') return '0 1px 3px rgba(24, 20, 40, 0.14)'
@@ -142,6 +144,10 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   const [websitePreviewReload, setWebsitePreviewReload] = useState(0)
   const [websiteCompareMode, setWebsiteCompareMode] = useState<'single' | 'split'>('single')
   const [websiteRoute, setWebsiteRoute] = useState('/')
+  const [liveSelectMode, setLiveSelectMode] = useState(false)
+  const [selectedLiveElement, setSelectedLiveElement] = useState<SelectedLiveElement | null>(null)
+  const [stagingPatch, setStagingPatch] = useState(false)
+  const [liveStageError, setLiveStageError] = useState('')
   const [devLogs, setDevLogs] = useState<DevServerLogEntry[]>([])
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [changeSet, setChangeSet] = useState<ChangeSetSummary>({ diffs: [], canRevert: false, externalChanges: [] })
@@ -750,6 +756,24 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
     }
   }
 
+  async function handleStageLivePatch(request: VisualPatchRequest) {
+    const liveCode = window.frontwork?.liveCode
+    if (!liveCode) return
+    setStagingPatch(true)
+    setLiveStageError('')
+    try {
+      const result = await liveCode.stagePatch(request)
+      if (!result.ok) {
+        setLiveStageError(result.error)
+      } else {
+        setChangeSet(result.summary)
+        setDiffModalOpen(true)
+      }
+    } finally {
+      setStagingPatch(false)
+    }
+  }
+
   async function handleApplyDiffs() {
     const liveCode = window.frontwork?.liveCode
     if (!liveCode) return
@@ -1035,6 +1059,14 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                         <button type="button" aria-pressed={websiteCompareMode === 'split'} onClick={() => setWebsiteCompareMode('split')}>Desktop + Mobile</button>
                       </div>
                       <div className="live-code-actions">
+                        <button
+                          type="button"
+                          className={`live-pill-button${liveSelectMode ? ' is-accent' : ''}`}
+                          aria-pressed={liveSelectMode}
+                          onClick={() => setLiveSelectMode((current) => !current)}
+                        >
+                          {liveSelectMode ? 'Selecting elements…' : 'Select element'}
+                        </button>
                         <button type="button" className="live-pill-button" onClick={() => setConsoleOpen((open) => !open)}>
                           Console ({devLogs.length})
                         </button>
@@ -1056,35 +1088,32 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                       <div className="website-split-grid">
                         <div className="website-split-pane">
                           <div className="website-split-label">Desktop · {websiteRoute || '/'}</div>
-                          <iframe
-                            key={`desktop-${effectiveWebsiteUrl}-${websitePreviewReload}`}
-                            className="website-preview-frame"
+                          <LiveWebsiteViewport
+                            reloadKey={`desktop-${effectiveWebsiteUrl}-${websitePreviewReload}`}
                             title="Local website live preview"
-                            src={effectiveWebsiteUrl}
-                            sandbox="allow-forms allow-scripts allow-same-origin"
-                            referrerPolicy="no-referrer"
+                            url={effectiveWebsiteUrl}
+                            selectMode={liveSelectMode}
+                            onElementSelected={(el) => { setSelectedLiveElement(el); setLiveStageError('') }}
                           />
                         </div>
                         <div className="website-split-pane website-split-mobile">
                           <div className="website-split-label">Mobile (390px) · {websiteRoute || '/'}</div>
-                          <iframe
-                            key={`mobile-${effectiveWebsiteUrl}-${websitePreviewReload}`}
-                            className="website-preview-frame"
+                          <LiveWebsiteViewport
+                            reloadKey={`mobile-${effectiveWebsiteUrl}-${websitePreviewReload}`}
                             title="Mobile website live preview"
-                            src={effectiveWebsiteUrl}
-                            sandbox="allow-forms allow-scripts allow-same-origin"
-                            referrerPolicy="no-referrer"
+                            url={effectiveWebsiteUrl}
+                            selectMode={liveSelectMode}
+                            onElementSelected={(el) => { setSelectedLiveElement(el); setLiveStageError('') }}
                           />
                         </div>
                       </div>
                     ) : (
-                      <iframe
-                        key={`${effectiveWebsiteUrl}-${websitePreviewReload}`}
-                        className="website-preview-frame"
+                      <LiveWebsiteViewport
+                        reloadKey={`${effectiveWebsiteUrl}-${websitePreviewReload}`}
                         title="Local website live preview"
-                        src={effectiveWebsiteUrl}
-                        sandbox="allow-forms allow-scripts allow-same-origin"
-                        referrerPolicy="no-referrer"
+                        url={effectiveWebsiteUrl}
+                        selectMode={liveSelectMode}
+                        onElementSelected={(el) => { setSelectedLiveElement(el); setLiveStageError('') }}
                       />
                     )
                   ) : <div className="website-preview-empty">
@@ -1239,18 +1268,28 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
           )}
         </div>
 
-        <InspectorPanel
-          selectedElement={selectedElement}
-          selectedFrame={selectedFrame}
-          allFrames={frames}
-          colorTokens={colorTokens}
-          radiusTokens={radiusTokens}
-          onUpdateElement={updateElement}
-          onUpdateFrame={updateFrame}
-          onDeleteSelection={deleteSelection}
-          onDuplicateSelection={duplicateSelection}
-          onSaveComponent={onSaveComponent}
-        />
+        {previewMode && previewSource === 'website' && selectedLiveElement ? (
+          <LiveElementInspector
+            element={selectedLiveElement}
+            staging={stagingPatch}
+            error={liveStageError}
+            onStagePatch={(request) => void handleStageLivePatch(request)}
+            onClearSelection={() => setSelectedLiveElement(null)}
+          />
+        ) : (
+          <InspectorPanel
+            selectedElement={selectedElement}
+            selectedFrame={selectedFrame}
+            allFrames={frames}
+            colorTokens={colorTokens}
+            radiusTokens={radiusTokens}
+            onUpdateElement={updateElement}
+            onUpdateFrame={updateFrame}
+            onDeleteSelection={deleteSelection}
+            onDuplicateSelection={duplicateSelection}
+            onSaveComponent={onSaveComponent}
+          />
+        )}
       </div>
 
       {exportOpen && previewFrame && (
