@@ -78,7 +78,9 @@ export function normalizeKitPack(raw: unknown): FrontworkKitPack {
         imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : undefined,
         imageFit: item.imageFit === 'contain' || item.imageFit === 'cover' ? item.imageFit : undefined,
         astryxComponent: typeof item.astryxComponent === 'string' ? item.astryxComponent as LibraryComponent['astryxComponent'] : undefined,
-        astryxVariant: typeof item.astryxVariant === 'string' ? item.astryxVariant : undefined
+        astryxVariant: typeof item.astryxVariant === 'string' ? item.astryxVariant : undefined,
+        studioComponent: typeof item.studioComponent === 'string' ? item.studioComponent : undefined,
+        studioVariant: typeof item.studioVariant === 'string' ? item.studioVariant : undefined
       }
     })
 

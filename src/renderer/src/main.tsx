@@ -10,6 +10,7 @@ import '@astryxdesign/theme-gothic/theme.css'
 import '@astryxdesign/theme-y2k/theme.css'
 import App from './App'
 import './styles.css'
+import './styles/studioKit.css'
 
 type ErrorBoundaryState = { error: Error | null }
 

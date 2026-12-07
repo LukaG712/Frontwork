@@ -50,6 +50,8 @@ export type LibraryComponent = {
   borderRadius?: number
   astryxComponent?: string
   astryxVariant?: string
+  studioComponent?: string
+  studioVariant?: string
 }
 
 export type ColorToken = {
@@ -175,6 +177,8 @@ export type CanvasElement = {
   groupId?: string
   astryxComponent?: string
   astryxVariant?: string
+  studioComponent?: string
+  studioVariant?: string
 }
 
 export type CanvasComment = {
