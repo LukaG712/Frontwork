@@ -7,11 +7,11 @@ import type { FrontworkKitPack } from '../../shared/kitPack'
 import type { AstryxThemeId, CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
-import mascotFace from './assets/mascot-face.png'
 import mascotLeap from './assets/mascot-leap.png'
 import mascotSleep from './assets/mascot-sleep.png'
 import CanvasEditor from './CanvasEditor'
 import { CommandPalette, type CommandItem } from './components/CommandPalette'
+import { DashboardSidebar, type SidebarView } from './components/DashboardSidebar'
 import { SettingsView } from './components/SettingsView'
 import { StudioComposer } from './components/StudioComposer'
 import { LibrariesView, ProjectsView } from './WorkspaceViews'
@@ -35,14 +35,7 @@ import {
   type Project
 } from './workspace'
 
-type View = 'Home' | 'Canvas' | 'Projects' | 'Libraries' | 'Settings'
-
-const navigation: { label: View; icon: string }[] = [
-  { label: 'Home', icon: '⌂' },
-  { label: 'Canvas', icon: '▧' },
-  { label: 'Projects', icon: '▤' },
-  { label: 'Libraries', icon: '◫' }
-]
+type View = SidebarView
 
 function App() {
   const [activeView, setActiveView] = useState<View>('Home')
@@ -449,15 +442,6 @@ function App() {
   const workspaceInitial = settings.workspaceName.trim().slice(0, 1).toUpperCase() || 'P'
   const isDark = settings.theme === 'dark' || (settings.theme === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
 
-  function formatRelativeAge(ts: number): string {
-    const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000))
-    if (mins < 1) return 'now'
-    if (mins < 60) return `${mins}m`
-    const hrs = Math.floor(mins / 60)
-    if (hrs < 24) return `${hrs}h`
-    return `${Math.floor(hrs / 24)}d`
-  }
-
   return (
     <Theme theme={getAstryxTheme(activeAstryxTheme)} mode={settings.theme}>
       <div className="desktop-frame">
@@ -503,112 +487,24 @@ function App() {
         </div>
 
         <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
-        <aside className="sidebar">
-          <div className="sidebar-brand-row">
-            <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
-              <span className="brand-mark brand-mark-mascot">
-                <img src={mascotFace} alt="" aria-hidden="true" className="brand-mascot-img" />
-              </span>
-              {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
-            </button>
-            <div className="sidebar-header-icons">
-              {!sidebarCollapsed && (
-                <button
-                  type="button"
-                  className="sidebar-collapse-btn"
-                  aria-label="Quick search"
-                  title="Search & Commands (Ctrl+K)"
-                  onClick={() => setPaletteOpen(true)}
-                >
-                  ⌕
-                </button>
-              )}
-              <button
-                type="button"
-                className="sidebar-collapse-btn"
-                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
-                onClick={() => setSidebarCollapsed((c) => !c)}
-              >
-                {sidebarCollapsed ? '»' : '«'}
-              </button>
-            </div>
-          </div>
-
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              className="sidebar-new-action"
-              aria-label="Create new project from sidebar"
-              onClick={createProject}
-            >
-              <span aria-hidden="true">＋</span>
-              <span>New Canvas Project</span>
-            </button>
-          )}
-
-          <nav className="navigation" aria-label="Main navigation">
-            {navigation.map(({ label, icon }) => (
-              <button
-                className={`nav-item${activeView === label ? ' active' : ''}`}
-                key={label}
-                title={label}
-                onClick={() => setActiveView(label)}
-                aria-current={activeView === label ? 'page' : undefined}
-              >
-                <span className="nav-icon" aria-hidden="true">{icon}</span>
-                {!sidebarCollapsed && <span>{label}</span>}
-              </button>
-            ))}
-          </nav>
-
-          {!sidebarCollapsed && (
-            <div className="sidebar-projects-block">
-              <div className="sidebar-section-row">
-                <span className="sidebar-label">PROJECTS</span>
-                <button
-                  type="button"
-                  className="sidebar-mini-plus"
-                  aria-label="Add project"
-                  title="New project"
-                  onClick={createProject}
-                >
-                  +
-                </button>
-              </div>
-              {projects.length > 0 ? (
-                <div className="sidebar-project-list">
-                  {projects.slice(0, 6).map((project) => (
-                    <button
-                      key={project.id}
-                      type="button"
-                      className={`sidebar-project-item${activeProjectId === project.id && activeView === 'Canvas' ? ' is-active' : ''}`}
-                      onClick={() => openProject(project)}
-                      title={project.name}
-                    >
-                      <span className="sidebar-project-name">{project.name}</span>
-                      <span className="sidebar-project-age">{formatRelativeAge(project.updatedAt)}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="sidebar-projects-empty">No projects yet</p>
-              )}
-            </div>
-          )}
-
-          <div className="sidebar-bottom">
-            <button
-              className={`nav-item${activeView === 'Settings' ? ' active' : ''}`}
-              title="Settings"
-              onClick={() => setActiveView('Settings')}
-              aria-current={activeView === 'Settings' ? 'page' : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">⚙</span>
-              {!sidebarCollapsed && <span>Settings</span>}
-            </button>
-          </div>
-        </aside>
+        <DashboardSidebar
+          activeView={activeView}
+          onNavigate={setActiveView}
+          projects={projects}
+          activeProjectId={activeProjectId}
+          componentsCount={components.length}
+          workspaceName={settings.workspaceName}
+          activeThemeName={activeAstryxMeta.name}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onCreateProject={createProject}
+          onOpenProject={openProject}
+          onOpenAiAssistant={() => {
+            setActiveView('Canvas')
+            setOpenAiPromptSignal((n) => n + 1)
+          }}
+        />
 
         <main className="main-area">
           <header className="topbar">
