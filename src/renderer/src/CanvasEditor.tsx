@@ -42,6 +42,8 @@ import { AgentCursorLayer } from './canvas/AgentCursorLayer'
 import { AiPromptBar, type AiPromptOptions } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { AstryxElementRenderer } from './canvas/AstryxElementRenderer'
+import { StudioElementRenderer } from './canvas/StudioElementRenderer'
+import { resolveStudioComponent } from '../../shared/studioCatalog'
 import { CanvasContextMenu, type ContextMenuAction } from './canvas/CanvasContextMenu'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
@@ -1715,6 +1717,17 @@ function CanvasEditor({
                               </div>
                             )
                           }
+                          if (resolveStudioComponent(element)) {
+                            return (
+                              <div
+                                className={`preview-layer preview-studio${hoverClass}`}
+                                key={element.id}
+                                style={{ ...layerStyle, backgroundColor: 'transparent', boxShadow: undefined, border: undefined }}
+                              >
+                                <StudioElementRenderer item={element} interactive onClick={handlePrototypeClick} />
+                              </div>
+                            )
+                          }
                           if (element.type === 'button') {
                             return <button type="button" className={`preview-layer preview-button${hoverClass}`} key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
                           }
@@ -1902,6 +1915,8 @@ function CanvasEditor({
                           const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
                           const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
                           const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
+                          const isStudioElement = Boolean(resolveStudioComponent(element))
+                          const isCustomWidget = Boolean(element.astryxComponent) || isStudioElement
                           return (
                             <div
                               className={`canvas-object object-${element.type}${isElSelected ? ' is-selected' : ''}${element.locked ? ' is-locked' : ''}${isChoreographyHidden ? ' is-choreography-hidden' : ''}`}
@@ -1919,10 +1934,10 @@ function CanvasEditor({
                                 fontFamily: element.fontFamily,
                                 textAlign: element.textAlign,
                                 borderRadius: resolvedRadius,
-                                border: !element.astryxComponent && element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
-                                boxShadow: element.astryxComponent ? undefined : getShadowCss(element.shadow),
-                                backgroundColor: element.astryxComponent ? 'transparent' : resolvedFill,
-                                backgroundImage: !element.astryxComponent && element.type !== 'text' && element.gradient ? element.gradient : undefined
+                                border: !isCustomWidget && element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
+                                boxShadow: isCustomWidget ? undefined : getShadowCss(element.shadow),
+                                backgroundColor: isCustomWidget ? 'transparent' : resolvedFill,
+                                backgroundImage: !isCustomWidget && element.type !== 'text' && element.gradient ? element.gradient : undefined
                               }}
                               role="button"
                               tabIndex={0}
@@ -1980,7 +1995,9 @@ function CanvasEditor({
                                         fontWeight: element.fontWeight,
                                         borderRadius: element.borderRadius,
                                         astryxComponent: element.astryxComponent,
-                                        astryxVariant: element.astryxVariant
+                                        astryxVariant: element.astryxVariant,
+                                        studioComponent: element.studioComponent,
+                                        studioVariant: element.studioVariant
                                       })
                                     }] : []),
                                     { id: 'del', label: 'Delete layer', shortcut: 'Del', danger: true, onRun: () => {
@@ -2020,6 +2037,8 @@ function CanvasEditor({
                                 />
                               ) : element.astryxComponent ? (
                                 <AstryxElementRenderer element={element} />
+                              ) : isStudioElement ? (
+                                <StudioElementRenderer item={element} />
                               ) : element.type === 'image' ? (
                                 element.imageUrl ? (
                                   <img

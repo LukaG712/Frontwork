@@ -6,7 +6,7 @@
       "name": "Frontwork Studio Kit",
       "description": "Our flagship 93-component obsidian dashboard & agentic design system: Foundations, 50 Base primitives, 19 Agentic & Studio Blocks, 19 Data Charts, and 16 semantic tokens.",
       "author": "Frontwork",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "category": "Dashboard & Agentic",
       "accent": "#3b82f6",
       "componentCount": 93,
@@ -28,7 +28,7 @@
     {
       "id": "obsidian-saas",
       "name": "Obsidian SaaS Pro",
-      "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity \u2014 command bars, KPI cards, status pills, and CTAs.",
+      "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity — command bars, KPI cards, status pills, and CTAs.",
       "author": "Frontwork",
       "version": "1.0.0",
       "category": "SaaS",

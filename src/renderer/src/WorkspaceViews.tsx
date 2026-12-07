@@ -16,7 +16,9 @@ import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/design
 import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
 import { buildKitPackFromLibrary, normalizeKitPack, type FrontworkKitPack, type KitRegistryEntry } from '../../shared/kitPack'
 import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
+import { resolveStudioComponent } from '../../shared/studioCatalog'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
+import { StudioElementRenderer } from './canvas/StudioElementRenderer'
 import { KitPreviewModal } from './components/KitPreviewModal'
 import type { ColorToken, LibraryComponent, Project, ScaleToken } from './workspace'
 
@@ -759,29 +761,35 @@ export function LibrariesView({
             ))}
           </div>
         )}
-        {filteredSavedComponents.length ? <div className="library-component-grid">{filteredSavedComponents.map((component) => (
+        {filteredSavedComponents.length ? <div className="library-component-grid">{filteredSavedComponents.map((component) => {
+          const isStudio = Boolean(resolveStudioComponent(component))
+          return (
           <article className="library-component-card" key={component.id}>
-            <div className="library-component-preview">
-              <span
-                className={`library-sample sample-${component.type}`}
-                style={{
-                  color: component.color,
-                  backgroundColor: component.background,
-                  width: Math.min(component.width, 220),
-                  minHeight: Math.min(component.height, 70),
-                  borderRadius: component.borderRadius,
-                  fontSize: component.fontSize ? Math.min(component.fontSize, 13) : 12,
-                  fontWeight: component.fontWeight,
-                  fontFamily: component.fontFamily,
-                  whiteSpace: 'pre-line',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  padding: component.type === 'rectangle' && component.text ? '8px 10px' : undefined,
-                  lineHeight: 1.35
-                }}
-              >
-                {component.text || (component.type === 'rectangle' ? component.name : '')}
-              </span>
+            <div className={`library-component-preview${isStudio ? ' has-studio-preview' : ''}`}>
+              {isStudio ? (
+                <StudioElementRenderer item={component} preview />
+              ) : (
+                <span
+                  className={`library-sample sample-${component.type}`}
+                  style={{
+                    color: component.color,
+                    backgroundColor: component.background,
+                    width: Math.min(component.width, 220),
+                    minHeight: Math.min(component.height, 70),
+                    borderRadius: component.borderRadius,
+                    fontSize: component.fontSize ? Math.min(component.fontSize, 13) : 12,
+                    fontWeight: component.fontWeight,
+                    fontFamily: component.fontFamily,
+                    whiteSpace: 'pre-line',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    padding: component.type === 'rectangle' && component.text ? '8px 10px' : undefined,
+                    lineHeight: 1.35
+                  }}
+                >
+                  {component.text || (component.type === 'rectangle' ? component.name : '')}
+                </span>
+              )}
             </div>
             <div className="library-component-details">
               <strong>{component.name}</strong>
@@ -792,7 +800,8 @@ export function LibrariesView({
               </div>
             </div>
           </article>
-        ))}</div> : <p className="empty-inline">{components.length ? 'No components match that filter.' : 'No components saved yet. Install a kit above or save a selected canvas layer.'}</p>}
+          )
+        })}</div> : <p className="empty-inline">{components.length ? 'No components match that filter.' : 'No components saved yet. Install a kit above or save a selected canvas layer.'}</p>}
       </section>
       )}
 

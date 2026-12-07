@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ensureDisplayFontsLoaded } from '../../../shared/fontCatalog'
 import type { FrontworkKitPack } from '../../../shared/kitPack'
+import { resolveStudioComponent } from '../../../shared/studioCatalog'
+import { StudioElementRenderer } from '../canvas/StudioElementRenderer'
 
 type KitPreviewModalProps = {
   pack: FrontworkKitPack
@@ -122,36 +124,43 @@ export function KitPreviewModal({ pack, installed, onInstall, onClose }: KitPrev
         </div>
 
         <div className="kit-preview-grid">
-          {filteredComponents.map((component, idx) => (
-            <article className="library-component-card" key={`${component.name}-${idx}`}>
-              <div className="library-component-preview">
-                <span
-                  className={`library-sample sample-${component.type}`}
-                  style={{
-                    color: component.color,
-                    backgroundColor: component.background,
-                    width: Math.min(component.width, 230),
-                    minHeight: Math.min(component.height, 74),
-                    borderRadius: component.borderRadius,
-                    fontSize: component.fontSize ? Math.min(component.fontSize, 15) : 12,
-                    fontWeight: component.fontWeight,
-                    fontFamily: component.fontFamily,
-                    whiteSpace: 'pre-line',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    padding: component.type === 'rectangle' && component.text ? '8px 10px' : undefined,
-                    lineHeight: 1.35
-                  }}
-                >
-                  {component.text || component.name}
-                </span>
-              </div>
-              <div className="library-component-details">
-                <strong>{component.name}</strong>
-                <span>{component.category ? `${component.category} · ` : ''}{component.width} × {component.height}</span>
-              </div>
-            </article>
-          ))}
+          {filteredComponents.map((component, idx) => {
+            const isStudio = Boolean(resolveStudioComponent(component))
+            return (
+              <article className="library-component-card" key={`${component.name}-${idx}`}>
+                <div className={`library-component-preview${isStudio ? ' has-studio-preview' : ''}`}>
+                  {isStudio ? (
+                    <StudioElementRenderer item={component} preview />
+                  ) : (
+                    <span
+                      className={`library-sample sample-${component.type}`}
+                      style={{
+                        color: component.color,
+                        backgroundColor: component.background,
+                        width: Math.min(component.width, 230),
+                        minHeight: Math.min(component.height, 74),
+                        borderRadius: component.borderRadius,
+                        fontSize: component.fontSize ? Math.min(component.fontSize, 15) : 12,
+                        fontWeight: component.fontWeight,
+                        fontFamily: component.fontFamily,
+                        whiteSpace: 'pre-line',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        padding: component.type === 'rectangle' && component.text ? '8px 10px' : undefined,
+                        lineHeight: 1.35
+                      }}
+                    >
+                      {component.text || component.name}
+                    </span>
+                  )}
+                </div>
+                <div className="library-component-details">
+                  <strong>{component.name}</strong>
+                  <span>{component.category ? `${component.category} · ` : ''}{component.width} × {component.height}</span>
+                </div>
+              </article>
+            )
+          })}
         </div>
       </section>
     </div>
