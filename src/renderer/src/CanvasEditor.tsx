@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import {
+  AI_PROVIDER_PRESETS,
+  type AiCritiqueResult,
+  type AiCritiqueSuggestion,
+  type AiRequestConfig
+} from '../../shared/aiTypes'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
 import type { ChangeSetSummary, DevServerLogEntry, SelectedLiveElement, VisualPatchRequest } from '../../shared/liveEditing'
 import {
@@ -18,6 +24,15 @@ import {
   type ScaleToken,
   type ShadowSize
 } from '../../shared/schema'
+import {
+  AGENT_PERSONAS,
+  buildCanvasChoreography,
+  buildCritiqueChoreography,
+  type ActiveAgentCursor,
+  type ChoreographyStep
+} from './canvas/agentChoreography'
+import { AgentCursorLayer } from './canvas/AgentCursorLayer'
+import { AiPromptBar } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
@@ -115,16 +130,41 @@ type CanvasEditorProps = {
   colorTokens?: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  aiConfig?: AiRequestConfig
+  animateCursors?: boolean
+  openAiPromptSignal?: number
   onComponentInserted?: () => void
   onTitleChange?: (title: string) => void
   onSaveComponent?: (component: Omit<LibraryComponent, 'id'>) => void
+  onOpenSettings?: () => void
 }
 
-function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, spacingTokens, radiusTokens, onComponentInserted, onTitleChange, onSaveComponent }: CanvasEditorProps = {}) {
+function CanvasEditor({
+  projectId,
+  projectTitle,
+  insertComponent,
+  colorTokens,
+  spacingTokens,
+  radiusTokens,
+  aiConfig,
+  animateCursors = true,
+  openAiPromptSignal = 0,
+  onComponentInserted,
+  onTitleChange,
+  onSaveComponent,
+  onOpenSettings
+}: CanvasEditorProps = {}) {
   const storageProjectId = projectId ?? 'scratch'
   const documentStorageKey = projectId ? `frontwork.project.${projectId}.canvas.v1` : storageKey
   const websitePreviewStorageKey = projectId ? `frontwork.project.${projectId}.preview-url.v1` : 'frontwork.preview.url.v1'
   const developmentCommandStorageKey = projectId ? `frontwork.project.${projectId}.development-command.v1` : 'frontwork.development-command.v1'
+
+  const resolvedAiConfig: AiRequestConfig = aiConfig ?? {
+    provider: 'openrouter',
+    baseUrl: AI_PROVIDER_PRESETS.openrouter.defaultBaseUrl,
+    model: AI_PROVIDER_PRESETS.openrouter.defaultModel
+  }
+  const providerLabel = AI_PROVIDER_PRESETS[resolvedAiConfig.provider]?.label ?? 'AI'
 
   const [history, setHistory] = useState<HistoryState<CanvasDocument>>(() => createHistory(loadLocalDocument(documentStorageKey, projectTitle)))
   const [selection, setSelection] = useState<Selection | null>(() => {
@@ -166,6 +206,15 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
   const [startingServer, setStartingServer] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saved')
   const [recoverySnapshot, setRecoverySnapshot] = useState<RecoverySnapshot | null>(null)
+  const [aiPromptOpen, setAiPromptOpen] = useState(false)
+  const [aiGenerating, setAiGenerating] = useState(false)
+  const [aiPromptError, setAiPromptError] = useState('')
+  const [activeCursors, setActiveCursors] = useState<ActiveAgentCursor[]>([])
+  const [hiddenDuringChoreography, setHiddenDuringChoreography] = useState<Set<string>>(() => new Set())
+  const [critique, setCritique] = useState<AiCritiqueResult | null>(null)
+  const [critiqueBusy, setCritiqueBusy] = useState(false)
+  const [critiqueError, setCritiqueError] = useState('')
+  const choreographyTimersRef = useRef<number[]>([])
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const document = history.present
@@ -564,6 +613,12 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
         duplicateSelection()
         return
       }
+      if (mod && event.key.toLowerCase() === 'j') {
+        event.preventDefault()
+        setPreviewMode(false)
+        setAiPromptOpen((open) => !open)
+        return
+      }
       if (mod && event.key === '0') {
         event.preventDefault()
         setZoom(1)
@@ -879,6 +934,214 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
     }
   }
 
+  useEffect(() => {
+    if (openAiPromptSignal > 0) {
+      setPreviewMode(false)
+      setAiPromptOpen(true)
+    }
+  }, [openAiPromptSignal])
+
+  useEffect(() => () => {
+    choreographyTimersRef.current.forEach((id) => window.clearTimeout(id))
+    choreographyTimersRef.current = []
+  }, [])
+
+  function clearChoreographyTimers() {
+    choreographyTimersRef.current.forEach((id) => window.clearTimeout(id))
+    choreographyTimersRef.current = []
+  }
+
+  function shouldAnimateCursors(): boolean {
+    if (!animateCursors) return false
+    try {
+      return !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+    } catch {
+      return true
+    }
+  }
+
+  function playChoreography(steps: ChoreographyStep[], revealIds: string[] = []) {
+    clearChoreographyTimers()
+    if (!shouldAnimateCursors() || steps.length === 0) {
+      setHiddenDuringChoreography(new Set())
+      setActiveCursors([])
+      return
+    }
+
+    if (revealIds.length > 0) {
+      setHiddenDuringChoreography(new Set(revealIds))
+    }
+
+    const cursorMap = new Map<string, ActiveAgentCursor>()
+    let maxDelay = 0
+
+    for (const step of steps) {
+      maxDelay = Math.max(maxDelay, step.delayMs)
+      const timerId = window.setTimeout(() => {
+        const persona = AGENT_PERSONAS[step.agentId]
+        cursorMap.set(step.agentId, {
+          persona,
+          x: step.x,
+          y: step.y,
+          actionLabel: step.actionLabel,
+          targetRect: step.targetRect
+        })
+        setActiveCursors(Array.from(cursorMap.values()))
+        if (step.revealElementId) {
+          setHiddenDuringChoreography((current) => {
+            const next = new Set(current)
+            next.delete(step.revealElementId!)
+            return next
+          })
+        }
+      }, step.delayMs)
+      choreographyTimersRef.current.push(timerId)
+    }
+
+    const cleanupTimer = window.setTimeout(() => {
+      setHiddenDuringChoreography(new Set())
+      setActiveCursors([])
+    }, maxDelay + 550)
+    choreographyTimersRef.current.push(cleanupTimer)
+  }
+
+  async function handleGenerateCanvas(prompt: string) {
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setAiPromptError('AI canvas generation requires the Frontwork desktop app.')
+      return
+    }
+    setAiGenerating(true)
+    setAiPromptError('')
+    try {
+      const result = await aiBridge.generateCanvas(resolvedAiConfig, prompt)
+      if (!result.ok) {
+        setAiPromptError(result.error)
+        return
+      }
+      const plan = result.data
+      const x = Math.max(80, ...frames.map((frame) => frame.x + frame.width + 120))
+      const frameId = createId('frame')
+      const newFrame: CanvasFrame = {
+        id: frameId,
+        name: plan.frameName,
+        x,
+        y: 120,
+        width: plan.width,
+        height: plan.height,
+        background: plan.background,
+        layoutMode: plan.layoutMode,
+        gap: plan.gap,
+        padding: plan.padding
+      }
+      const newElements: CanvasElement[] = plan.elements.map((el) => ({
+        id: createId(el.type),
+        frameId,
+        type: el.type,
+        name: el.name,
+        x: el.x,
+        y: el.y,
+        width: el.width,
+        height: el.height,
+        text: el.text,
+        color: el.color,
+        background: el.background,
+        fontSize: el.fontSize,
+        fontWeight: el.fontWeight,
+        borderRadius: el.borderRadius,
+        opacity: 1,
+        visible: true,
+        locked: false
+      }))
+
+      // Commit generated frame + elements in a single undo step.
+      updateActivePage((page) => ({
+        ...page,
+        frames: [...page.frames, newFrame],
+        elements: [...page.elements, ...newElements]
+      }))
+      select({ type: 'frame', id: frameId })
+      setAiPromptOpen(false)
+
+      const steps = buildCanvasChoreography(newFrame, newElements)
+      playChoreography(steps, newElements.map((e) => e.id))
+    } catch (error) {
+      setAiPromptError(error instanceof Error ? error.message : 'Failed to generate canvas.')
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
+  async function handleRunCritique() {
+    const targetFrame = selectedFrame ?? frames[0]
+    if (!targetFrame) return
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setCritiqueError('AI critique requires the Frontwork desktop app.')
+      return
+    }
+    setCritiqueBusy(true)
+    setCritiqueError('')
+    try {
+      const frameElements = elements.filter((el) => el.frameId === targetFrame.id)
+      const result = await aiBridge.critiqueFrame(resolvedAiConfig, {
+        frame: targetFrame,
+        elements: frameElements
+      })
+      if (!result.ok) {
+        setCritiqueError(result.error)
+      } else {
+        setCritique(result.data)
+      }
+    } catch (error) {
+      setCritiqueError(error instanceof Error ? error.message : 'Failed to critique frame.')
+    } finally {
+      setCritiqueBusy(false)
+    }
+  }
+
+  function handleApplySuggestion(suggestion: AiCritiqueSuggestion) {
+    if (!suggestion.targetElementId || !suggestion.patch) return
+    const target = elements.find((el) => el.id === suggestion.targetElementId)
+    if (!target) return
+    const parentFrame = frames.find((f) => f.id === target.frameId)
+    updateElement(target.id, suggestion.patch)
+    if (parentFrame) {
+      playChoreography(buildCritiqueChoreography(parentFrame, [{ ...target, ...suggestion.patch }]))
+    }
+  }
+
+  function handleAutoPolishAll() {
+    if (!critique) return
+    const patchMap = new Map<string, Partial<CanvasElement>>()
+    for (const suggestion of critique.suggestions) {
+      if (suggestion.targetElementId && suggestion.patch) {
+        patchMap.set(suggestion.targetElementId, {
+          ...(patchMap.get(suggestion.targetElementId) ?? {}),
+          ...suggestion.patch
+        })
+      }
+    }
+    if (patchMap.size === 0) return
+
+    const touched: CanvasElement[] = []
+    updateActivePage((page) => ({
+      ...page,
+      elements: page.elements.map((el) => {
+        const patch = patchMap.get(el.id)
+        if (!patch) return el
+        const updated = { ...el, ...patch }
+        touched.push(updated)
+        return updated
+      })
+    }))
+
+    const targetFrame = selectedFrame ?? frames[0]
+    if (targetFrame && touched.length > 0) {
+      playChoreography(buildCritiqueChoreography(targetFrame, touched))
+    }
+  }
+
   return (
     <section className="canvas-editor" aria-label="Canvas editor">
       <header className="canvas-toolbar">
@@ -897,25 +1160,6 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
             <span className="status-dot" />
             {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : 'Saved locally'}
           </span>
-        </div>
-
-        <div className="canvas-tools" aria-label="Add to canvas">
-          <button className="canvas-action-button" onClick={addFrame} title="Add frame"><span>▣</span> Frame</button>
-          <button className="canvas-action-button" onClick={() => addElement('text')} title="Add text"><span>T</span> Text</button>
-          <button className="canvas-action-button" onClick={() => addElement('rectangle')} title="Add rectangle"><span>□</span> Shape</button>
-          <button className="canvas-action-button" onClick={() => addElement('button')} title="Add button"><span>▰</span> Button</button>
-          <button className="canvas-action-button" onClick={() => void addImageElement()} title="Add image"><span>◪</span> Image</button>
-          <button
-            className="canvas-action-button"
-            aria-pressed={commentMode}
-            onClick={() => setCommentMode((current) => !current)}
-            title="Pin review comment"
-          >
-            <span>💬</span> {commentMode ? 'Click frame…' : 'Comment'}
-          </button>
-          <span className="toolbar-divider" aria-hidden="true" />
-          <button className="canvas-action-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo(history)} onClick={undo}><span>↶</span></button>
-          <button className="canvas-action-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history)} onClick={redo}><span>↷</span></button>
         </div>
 
         <div className="canvas-toolbar-right">
@@ -991,9 +1235,10 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
           onMoveElementOrder={moveElementOrder}
         />
 
-        <div
-          ref={viewportRef}
-          className={`canvas-viewport${spacePressed ? ' is-panning' : ''}`}
+        <div className="canvas-stage-column">
+          <div
+            ref={viewportRef}
+            className={`canvas-viewport${spacePressed ? ' is-panning' : ''}`}
           onWheel={handleWheelZoom}
           onPointerDown={startViewportPan}
           onPointerMove={drag?.mode === 'pan' ? handlePointerMove : undefined}
@@ -1274,12 +1519,13 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                       >
                         {frameElements.map((element) => {
                           const isElSelected = (selection?.type === 'element' && selection.id === element.id) || multiSelectedIds.has(element.id)
+                          const isChoreographyHidden = hiddenDuringChoreography.has(element.id)
                           const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
                           const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
                           const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
                           return (
                             <div
-                              className={`canvas-object object-${element.type}${isElSelected ? ' is-selected' : ''}${element.locked ? ' is-locked' : ''}`}
+                              className={`canvas-object object-${element.type}${isElSelected ? ' is-selected' : ''}${element.locked ? ' is-locked' : ''}${isChoreographyHidden ? ' is-choreography-hidden' : ''}`}
                               key={element.id}
                               style={{
                                 position: isFlex ? 'relative' : 'absolute',
@@ -1288,7 +1534,7 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                                 width: element.width,
                                 height: element.height,
                                 color: resolvedColor,
-                                opacity: element.opacity ?? 1,
+                                opacity: isChoreographyHidden ? 0 : (element.opacity ?? 1),
                                 fontSize: element.fontSize,
                                 fontWeight: element.fontWeight,
                                 textAlign: element.textAlign,
@@ -1390,6 +1636,50 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
                     </article>
                   )
                 })}
+                <AgentCursorLayer cursors={activeCursors} />
+              </div>
+            </div>
+          )}
+          </div>
+
+          {!previewMode && (
+            <div className="canvas-floating-overlay">
+              <AiPromptBar
+                open={aiPromptOpen}
+                busy={aiGenerating}
+                error={aiPromptError}
+                providerLabel={providerLabel}
+                onSubmit={(prompt) => void handleGenerateCanvas(prompt)}
+                onClose={() => setAiPromptOpen(false)}
+                onOpenSettings={onOpenSettings}
+              />
+
+              <div className="canvas-floating-dock" role="toolbar" aria-label="Add to canvas">
+                <button className="dock-tool-button" onClick={addFrame} title="Add frame"><span>▣</span> Frame</button>
+                <button className="dock-tool-button" onClick={() => addElement('text')} title="Add text"><span>T</span> Text</button>
+                <button className="dock-tool-button" onClick={() => addElement('rectangle')} title="Add rectangle"><span>□</span> Shape</button>
+                <button className="dock-tool-button" onClick={() => addElement('button')} title="Add button"><span>▰</span> Button</button>
+                <button className="dock-tool-button" onClick={() => void addImageElement()} title="Add image"><span>◪</span> Image</button>
+                <button
+                  className="dock-tool-button"
+                  aria-pressed={commentMode}
+                  onClick={() => setCommentMode((current) => !current)}
+                  title="Pin review comment"
+                >
+                  <span>💬</span> {commentMode ? 'Click frame…' : 'Comment'}
+                </button>
+                <span className="toolbar-divider" aria-hidden="true" />
+                <button
+                  className={`dock-tool-button dock-ai-button${aiPromptOpen ? ' is-active' : ''}`}
+                  aria-pressed={aiPromptOpen}
+                  onClick={() => setAiPromptOpen((open) => !open)}
+                  title="Ask AI to generate canvas (Ctrl+J)"
+                >
+                  <span>✦</span> Ask AI
+                </button>
+                <span className="toolbar-divider" aria-hidden="true" />
+                <button className="dock-tool-button dock-icon-only" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo(history)} onClick={undo}><span>↶</span></button>
+                <button className="dock-tool-button dock-icon-only" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history)} onClick={redo}><span>↷</span></button>
               </div>
             </div>
           )}
@@ -1400,8 +1690,10 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
             element={selectedLiveElement}
             staging={stagingPatch}
             error={liveStageError}
+            aiConfig={resolvedAiConfig}
             onStagePatch={(request) => void handleStageLivePatch(request)}
             onClearSelection={() => setSelectedLiveElement(null)}
+            onOpenSettings={onOpenSettings}
           />
         ) : (
           <InspectorPanel
@@ -1415,6 +1707,14 @@ function CanvasEditor({ projectId, projectTitle, insertComponent, colorTokens, s
             onDeleteSelection={deleteSelection}
             onDuplicateSelection={duplicateSelection}
             onSaveComponent={onSaveComponent}
+            critique={critique}
+            critiqueBusy={critiqueBusy}
+            critiqueError={critiqueError}
+            onRunCritique={() => void handleRunCritique()}
+            onApplySuggestion={handleApplySuggestion}
+            onAutoPolishAll={handleAutoPolishAll}
+            onOpenAiPrompt={() => { setPreviewMode(false); setAiPromptOpen(true) }}
+            onOpenSettings={onOpenSettings}
           />
         )}
       </div>

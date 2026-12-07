@@ -70,8 +70,10 @@ export type TypographyToken = {
 
 export type AssistantSettings = {
   enabled: boolean
+  provider?: 'openai' | 'anthropic' | 'openrouter'
   endpointUrl: string
   model: string
+  animateCursors?: boolean
 }
 
 export type WorkspaceSettings = {
@@ -359,11 +361,16 @@ export function normalizeCanvasDocument(saved: unknown, fallbackTitle?: string):
 export function normalizeSettings(saved: unknown): WorkspaceSettings {
   if (!isRecord(saved)) return defaultSettings
   const rawAssistant = isRecord(saved.assistant) ? saved.assistant : null
+  const provider = rawAssistant?.provider === 'openai' || rawAssistant?.provider === 'anthropic' || rawAssistant?.provider === 'openrouter'
+    ? rawAssistant.provider
+    : 'openrouter'
   const assistant: AssistantSettings | undefined = rawAssistant
     ? {
         enabled: typeof rawAssistant.enabled === 'boolean' ? rawAssistant.enabled : false,
+        provider,
         endpointUrl: typeof rawAssistant.endpointUrl === 'string' ? rawAssistant.endpointUrl.trim() : '',
-        model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : ''
+        model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : '',
+        animateCursors: typeof rawAssistant.animateCursors === 'boolean' ? rawAssistant.animateCursors : true
       }
     : undefined
   return {

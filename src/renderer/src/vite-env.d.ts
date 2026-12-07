@@ -1,7 +1,19 @@
 /// <reference types="vite/client" />
+import type { AiCanvasPlan, AiCodePatchContext, AiCritiqueResult, AiFrameSnapshot, AiKeyStatus, AiProviderId, AiRequestConfig, AiResult, AiThemeResult } from '../../shared/aiTypes'
+import type { AssistantProposal } from '../../shared/assistantProposals'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
 import type { ApplyResult, ChangeSetSummary, DevServerLogEntry, VisualPatchRequest } from '../../shared/liveEditing'
 import type { CanvasDocument, LibraryData, RecoverySnapshot, WorkspaceData } from '../../shared/schema'
+
+export type FrontworkAiBridge = {
+  setKey: (provider: AiProviderId, apiKey: string) => Promise<{ ok: boolean; error?: string }>
+  getKeyStatus: () => Promise<AiKeyStatus>
+  testConnection: (config: AiRequestConfig) => Promise<AiResult<{ message: string }>>
+  generateCanvas: (config: AiRequestConfig, prompt: string) => Promise<AiResult<AiCanvasPlan>>
+  critiqueFrame: (config: AiRequestConfig, snapshot: AiFrameSnapshot) => Promise<AiResult<AiCritiqueResult>>
+  generateTheme: (config: AiRequestConfig, prompt: string) => Promise<AiResult<AiThemeResult>>
+  proposeCodePatch: (config: AiRequestConfig, context: AiCodePatchContext) => Promise<AiResult<AssistantProposal>>
+}
 
 export type FrontworkStorageBridge = {
   hasWorkspace: () => Promise<boolean>
@@ -39,6 +51,7 @@ declare global {
       onDevelopmentServerStatus: (listener: (status: DevelopmentServerStatus) => void) => () => void
       getDevelopmentServerLogs?: () => Promise<DevServerLogEntry[]>
       onDevelopmentServerLogs?: (listener: (entries: DevServerLogEntry[]) => void) => () => void
+      ai?: FrontworkAiBridge
       liveCode?: FrontworkLiveCodeBridge
       storage?: FrontworkStorageBridge
     }

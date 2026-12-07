@@ -2,6 +2,28 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.6.0: Pro-Tool Studio UI/UX, Multi-Provider AI & Multiplayer Agent Cursors
+
+### Changes
+
+- **Pro-Tool Studio UI/UX:** Added collapsible icon-rail sidebar (`Ctrl+\`), compact 48px studio topbar with global `Ctrl+K` Command Palette (`CommandPalette.tsx`), floating glassmorphic bottom canvas tool dock, and a 4-tab Inspector (`Design`, `Layout`, `Interact`, `AI ✦`).
+- **Multi-Provider AI Engine & OS-Encrypted Vault:** Added `src/main/ai/secretStore.ts` (Electron `safeStorage` keychain vault) and `src/main/ai/aiClient.ts` supporting **OpenRouter**, **OpenAI**, and **Anthropic Claude** with IPC handlers (`ai:*`) and Settings UI (`WorkspaceViews.tsx`).
+- **4 AI Workflows:**
+  - **AI Canvas Generator** (`AiPromptBar.tsx`, `Ctrl+J`) generating frames and elements directly onto the canvas in a single undo step.
+  - **AI Design Critique & Auto-Polish** in the Inspector `AI ✦` tab with design score, actionable suggestions, and one-click Auto-Polish.
+  - **AI Theme & Token Generator** in `LibrariesView` producing Color & Radius tokens.
+  - **AI Live Code Assistant** in `LiveElementInspector.tsx` proposing AST-validated JSX/Tailwind diffs staged directly into `DiffReviewModal`.
+- **Multiplayer AI Agent Cursors:** Added `agentChoreography.ts` and `AgentCursorLayer.tsx` rendering 4 animated Figma-style AI agent personas (`Layout`, `Typography`, `Interaction`, `Polish`) gliding across the canvas while constructing or polishing elements, respecting `prefers-reduced-motion` and the Settings toggle.
+- Bumped `package.json` to `0.6.0`.
+
+### Verification
+
+- `npm run typecheck`, `npm test` (16 test files, 55 tests passing), and `npm run build` (verifying `out/preload/index.cjs` and `out/preload/previewPreload.cjs`).
+
+### Handoff
+
+- Open PR for `v0.6-studio-ai-cursors`, review, merge to `main`, and tag `v0.6.0` to trigger the multi-OS release workflow.
+
 ## 2026-12-07 — Fix packaged Electron white screen (CommonJS sandboxed preload + ErrorBoundary)
 
 ### Changes
