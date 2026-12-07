@@ -2815,3 +2815,41 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   background: #111114;
   border-color: rgba(255, 255, 255, 0.12);
 }
+
+/* Frontwork Tiger Mascot Styling */
+.brand-mark-mascot {
+  padding: 2px;
+  background: #16161c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.brand-mascot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.launchpad-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.launchpad-mascot-img {
+  width: 148px;
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 16px 28px rgba(219, 39, 119, 0.22));
+  user-select: none;
+  pointer-events: none;
+}
+
+.empty-mascot-img {
+  width: 78px;
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+}
