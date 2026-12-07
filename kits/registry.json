@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "kits": [
+    {
+      "id": "obsidian-saas",
+      "name": "Obsidian SaaS Pro",
+      "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity — command bars, KPI cards, status pills, and CTAs.",
+      "author": "Frontwork",
+      "version": "1.0.0",
+      "category": "SaaS",
+      "accent": "#3b82f6",
+      "componentCount": 6,
+      "tokenCount": 5,
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/obsidian-saas.frontwork-kit.json"
+    },
+    {
+      "id": "glass-commerce",
+      "name": "Glass & Commerce",
+      "description": "Modern storefront & checkout UI kit with product cards, promo banners, price tags, and high-conversion buttons.",
+      "author": "Frontwork",
+      "version": "1.0.0",
+      "category": "E-Commerce",
+      "accent": "#10b981",
+      "componentCount": 5,
+      "tokenCount": 4,
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/glass-commerce.frontwork-kit.json"
+    },
+    {
+      "id": "minimal-editorial",
+      "name": "Minimal Editorial",
+      "description": "Warm paper-and-ink publishing components for blogs, portfolios, essays, and newsletter landing pages.",
+      "author": "Frontwork",
+      "version": "1.0.0",
+      "category": "Editorial",
+      "accent": "#d97706",
+      "componentCount": 5,
+      "tokenCount": 4,
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/minimal-editorial.frontwork-kit.json"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { Theme } from '@astryxdesign/core/theme'
 import { AI_PROVIDER_PRESETS, type AiProviderId, type AiRequestConfig, type AiThemeResult } from '../../shared/aiTypes'
 import { ASTRYX_COMPONENT_KIT, ASTRYX_PAGE_TEMPLATES, ASTRYX_THEMES, type AstryxPageTemplate } from '../../shared/astryxCatalog'
+import type { FrontworkKitPack } from '../../shared/kitPack'
 import type { AstryxThemeId, CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
@@ -249,6 +250,24 @@ function App() {
     setRadiusTokens(nextRadius)
     saveColorTokens(nextColors)
     syncLibrariesToDisk(components, nextColors, nextSpacing, nextRadius)
+  }
+
+  function installKitPack(pack: FrontworkKitPack) {
+    const existingCompNames = new Set(components.map((c) => c.name.toLowerCase()))
+    const addedComponents: LibraryComponent[] = pack.components
+      .filter((c) => !existingCompNames.has(c.name.toLowerCase()))
+      .map((c) => ({ ...c, id: createWorkspaceId('component') }))
+    const existingTokenNames = new Set(tokens.map((t) => t.name.toLowerCase()))
+    const addedTokens: ColorToken[] = pack.tokens
+      .filter((t) => !existingTokenNames.has(t.name.toLowerCase()))
+      .map((t) => ({ ...t, id: createWorkspaceId('token') }))
+    const nextComponents = [...addedComponents, ...components]
+    const nextTokens = [...addedTokens, ...tokens]
+    setComponents(nextComponents)
+    setTokens(nextTokens)
+    saveLibraryComponents(nextComponents)
+    saveColorTokens(nextTokens)
+    syncLibrariesToDisk(nextComponents, nextTokens, spacingTokens, radiusTokens)
   }
 
   function applyAiTheme(theme: AiThemeResult) {
@@ -683,6 +702,7 @@ function App() {
               onCreateToken={createToken}
               onUpdateToken={updateTokenValue}
               onImportW3cTokens={importW3cTokens}
+              onInstallKitPack={installKitPack}
               onApplyAiTheme={applyAiTheme}
               onSelectAstryxTheme={selectAstryxTheme}
               onImportAstryxThemeTokens={importAstryxThemeTokens}

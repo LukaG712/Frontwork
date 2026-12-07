@@ -38,4 +38,28 @@ describe('SettingsView', () => {
     expect(screen.getByText('Open global Command Palette')).toBeTruthy()
     expect(screen.queryByText('Pan around the canvas viewport')).toBeNull()
   })
+
+  it('checks GitHub Releases for updates and surfaces download button when newer version exists', async () => {
+    const user = userEvent.setup()
+    const openRelease = vi.fn().mockResolvedValue(true)
+    const check = vi.fn().mockResolvedValue({
+      ok: true,
+      currentVersion: '0.1.1',
+      latestVersion: '0.1.2',
+      hasUpdate: true,
+      releaseUrl: 'https://github.com/LukaG712/Frontwork/releases/tag/v0.1.2'
+    })
+    const prevFrontwork = window.frontwork
+    window.frontwork = { ...(prevFrontwork ?? ({} as Window['frontwork'])), updates: { check, openRelease } }
+
+    try {
+      render(<SettingsView settings={defaultSettings} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('button', { name: 'Check for updates' }))
+      expect(await screen.findByText(/Update available: v0\.1\.2/)).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: /Download v0\.1\.2/ }))
+      expect(openRelease).toHaveBeenCalledWith('https://github.com/LukaG712/Frontwork/releases/tag/v0.1.2')
+    } finally {
+      window.frontwork = prevFrontwork
+    }
+  })
 })

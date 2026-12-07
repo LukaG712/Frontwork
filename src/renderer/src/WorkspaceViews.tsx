@@ -13,6 +13,7 @@ import {
   type AstryxPageTemplate
 } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import { buildKitPackFromLibrary, normalizeKitPack, type FrontworkKitPack, type KitRegistryEntry } from '../../shared/kitPack'
 import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
 import type { ColorToken, LibraryComponent, Project, ScaleToken } from './workspace'
@@ -102,6 +103,7 @@ type LibrariesViewProps = {
   onCreateToken: (name: string, value: string) => void
   onUpdateToken?: (id: string, value: string) => void
   onImportW3cTokens?: (tokens: ImportedTokenSet) => void
+  onInstallKitPack?: (pack: FrontworkKitPack) => void
   onApplyAiTheme?: (theme: AiThemeResult) => void
   onSelectAstryxTheme?: (themeId: AstryxThemeId) => void
   onImportAstryxThemeTokens?: (themeId: AstryxThemeId) => void
@@ -123,6 +125,7 @@ export function LibrariesView({
   onCreateToken,
   onUpdateToken,
   onImportW3cTokens,
+  onInstallKitPack,
   onApplyAiTheme,
   onSelectAstryxTheme,
   onImportAstryxThemeTokens,
@@ -139,6 +142,31 @@ export function LibrariesView({
   const [themeBusy, setThemeBusy] = useState(false)
   const [themeError, setThemeError] = useState('')
   const [generatedTheme, setGeneratedTheme] = useState<AiThemeResult | null>(null)
+  const [registryKits, setRegistryKits] = useState<KitRegistryEntry[]>([])
+  const [registryLoading, setRegistryLoading] = useState(false)
+  const [registryMessage, setRegistryMessage] = useState('')
+  const [installingKitId, setInstallingKitId] = useState<string | null>(null)
+  const [installedKitIds, setInstalledKitIds] = useState<Set<string>>(() => {
+    try {
+      const saved = window.localStorage.getItem('frontwork.installedKits.v1')
+      return new Set(saved ? (JSON.parse(saved) as string[]) : [])
+    } catch {
+      return new Set()
+    }
+  })
+
+  function markKitInstalled(kitId: string) {
+    setInstalledKitIds((current) => {
+      const next = new Set(current)
+      next.add(kitId)
+      try {
+        window.localStorage.setItem('frontwork.installedKits.v1', JSON.stringify(Array.from(next)))
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
 
   const filteredAstryxKit = useMemo(
     () => selectedAstryxCategory === 'All'
@@ -210,18 +238,155 @@ export function LibrariesView({
     setImportStatus(`Imported ${count} token${count === 1 ? '' : 's'} from ${file.name}.`)
   }
 
+  async function handleKitFileImport(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !onInstallKitPack) return
+    try {
+      const text = await file.text()
+      const pack = normalizeKitPack(JSON.parse(text))
+      onInstallKitPack(pack)
+      markKitInstalled(pack.id)
+      setImportStatus(`Installed UI kit "${pack.name}" (${pack.components.length} components, ${pack.tokens.length} color tokens).`)
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : 'Could not import .frontwork-kit.json file.')
+    }
+  }
+
+  function handleExportMyKit() {
+    const pack = buildKitPackFromLibrary('My Frontwork Kit', components, tokens)
+    const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = window.document.createElement('a')
+    link.href = url
+    link.download = `${pack.id}.frontwork-kit.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    setImportStatus(`Exported ${pack.id}.frontwork-kit.json (${pack.components.length} components, ${pack.tokens.length} tokens).`)
+  }
+
+  async function handleLoadKitRegistry() {
+    const kitsBridge = window.frontwork?.kits
+    if (!kitsBridge) {
+      setRegistryMessage('Live GitHub Kit Registry is available in the Frontwork desktop app (or import a .frontwork-kit.json file locally).')
+      return
+    }
+    setRegistryLoading(true)
+    setRegistryMessage('')
+    try {
+      const result = await kitsBridge.fetchRegistry()
+      if (!result.ok) {
+        setRegistryMessage(result.error ?? 'Could not load GitHub Kit Registry.')
+        return
+      }
+      const entries = (result.kits ?? []) as KitRegistryEntry[]
+      setRegistryKits(entries)
+      if (entries.length === 0) setRegistryMessage('No kits found in registry yet.')
+    } catch {
+      setRegistryMessage('Network error while loading GitHub Kit Registry.')
+    } finally {
+      setRegistryLoading(false)
+    }
+  }
+
+  async function handleInstallRegistryKit(entry: KitRegistryEntry) {
+    const kitsBridge = window.frontwork?.kits
+    if (!kitsBridge || !onInstallKitPack) return
+    setInstallingKitId(entry.id)
+    setRegistryMessage('')
+    try {
+      const result = await kitsBridge.fetchPack(entry.url)
+      if (!result.ok || !result.pack) {
+        setRegistryMessage(result.error ?? `Failed to download ${entry.name}.`)
+        return
+      }
+      const pack = normalizeKitPack(result.pack)
+      onInstallKitPack(pack)
+      markKitInstalled(pack.id)
+      setImportStatus(`Installed "${pack.name}" v${pack.version} (${pack.components.length} components, ${pack.tokens.length} tokens).`)
+    } catch (error) {
+      setRegistryMessage(error instanceof Error ? error.message : `Failed to install ${entry.name}.`)
+    } finally {
+      setInstallingKitId(null)
+    }
+  }
+
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Save interface patterns, browse the built-in UI kit, and manage design tokens.</p></div>
-        {onImportW3cTokens && (
-          <label className="secondary-button page-primary-button" style={{ cursor: 'pointer' }}>
-            Import W3C .tokens.json
-            <input type="file" accept=".json,.tokens.json" className="sr-only" onChange={(event) => void handleTokenFileImport(event)} />
-          </label>
-        )}
+        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Install UI kit packs without updating the app, browse built-in kits, and manage design tokens.</p></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {onInstallKitPack && (
+            <label className="primary-button" style={{ marginTop: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+              Import .frontwork-kit.json
+              <input type="file" accept=".json,.frontwork-kit.json" className="sr-only" onChange={(event) => void handleKitFileImport(event)} />
+            </label>
+          )}
+          <button type="button" className="secondary-button" style={{ marginTop: 0 }} onClick={handleExportMyKit}>
+            Export my kit
+          </button>
+          {onImportW3cTokens && (
+            <label className="secondary-button" style={{ marginTop: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+              Import W3C .tokens.json
+              <input type="file" accept=".json,.tokens.json" className="sr-only" onChange={(event) => void handleTokenFileImport(event)} />
+            </label>
+          )}
+        </div>
       </header>
       {importStatus && <p className="empty-inline" role="status" style={{ marginBottom: 18 }}>{importStatus}</p>}
+
+      {onInstallKitPack && (
+        <section className="workspace-section" aria-labelledby="kit-registry-heading">
+          <div className="workspace-section-heading">
+            <div>
+              <h2 id="kit-registry-heading">Live UI Kit Registry</h2>
+              <p>Install new UI libraries directly from GitHub anytime — no app update or reinstall required.</p>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ marginTop: 0 }}
+              disabled={registryLoading}
+              onClick={() => void handleLoadKitRegistry()}
+            >
+              {registryLoading ? 'Loading kits…' : registryKits.length > 0 ? 'Refresh GitHub Kits' : 'Browse GitHub Kits'}
+            </button>
+          </div>
+          {registryMessage && <p className="empty-inline" role="status">{registryMessage}</p>}
+          {registryKits.length > 0 && (
+            <div className="template-grid">
+              {registryKits.map((entry) => {
+                const isInstalled = installedKitIds.has(entry.id)
+                const isBusy = installingKitId === entry.id
+                return (
+                  <article className="template-card" key={entry.id}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 10, height: 10, borderRadius: 999, background: entry.accent ?? '#3b82f6', display: 'inline-block' }} />
+                        {entry.name}
+                      </strong>
+                      <span className="sidebar-badge">v{entry.version}</span>
+                    </div>
+                    <p>{entry.description}</p>
+                    <small style={{ color: 'var(--ink-soft)' }}>
+                      {entry.componentCount} components{entry.tokenCount ? ` · ${entry.tokenCount} tokens` : ''} · {entry.category}
+                    </small>
+                    <button
+                      type="button"
+                      className={isInstalled ? 'secondary-button' : 'primary-button'}
+                      style={{ marginTop: 8 }}
+                      disabled={isBusy}
+                      onClick={() => void handleInstallRegistryKit(entry)}
+                    >
+                      {isBusy ? 'Installing…' : isInstalled ? 'Installed ✓ (Reinstall)' : 'Install kit'}
+                    </button>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {onApplyAiTheme && aiConfig && (
         <section className="workspace-section ai-theme-section" aria-labelledby="ai-theme-heading">

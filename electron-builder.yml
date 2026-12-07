@@ -7,7 +7,7 @@ files:
   - out/**/*
   - package.json
 asar: true
-compression: normal
+compression: store
 win:
   target:
     - target: nsis
@@ -16,6 +16,7 @@ win:
 nsis:
   artifactName: ${productName}-${version}-${arch}-setup.${ext}
   oneClick: false
+  differentialPackage: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true

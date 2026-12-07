@@ -205,6 +205,8 @@ function CanvasEditor({
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const [spacePressed, setSpacePressed] = useState(false)
   const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(() => new Set())
+  const [canvasToast, setCanvasToast] = useState<string | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
   const [commentMode, setCommentMode] = useState(false)
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null)
   const [previewMode, setPreviewMode] = useState(false)
@@ -435,13 +437,24 @@ function CanvasEditor({
     updateActivePage((page) => ({ ...page, elements: distributeElements(page.elements, multiSelectedIds, axis) }))
   }
 
+  function showToast(message: string) {
+    setCanvasToast(message)
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = window.setTimeout(() => {
+      setCanvasToast(null)
+      toastTimerRef.current = null
+    }, 1800)
+  }
+
   function groupSelectedElements() {
     if (multiSelectedIds.size < 2) return
     const nextGroupId = createId('group')
+    const count = multiSelectedIds.size
     updateActivePage((page) => ({
       ...page,
       elements: page.elements.map((el) => (multiSelectedIds.has(el.id) ? { ...el, groupId: nextGroupId } : el))
     }))
+    showToast(`Grouped ${count} layers`)
   }
 
   function ungroupSelectedElements() {
@@ -456,6 +469,7 @@ function CanvasEditor({
       ...page,
       elements: page.elements.map((el) => (el.groupId && groupIdsToClear.has(el.groupId) ? { ...el, groupId: undefined } : el))
     }))
+    showToast('Ungrouped layers')
   }
 
   function addCommentOnFrame(frameId: string, x: number, y: number) {
@@ -629,8 +643,10 @@ function CanvasEditor({
   function deleteSelection() {
     if (!selection) return
     if (selection.type === 'element') {
-      updateActivePage((page) => ({ ...page, elements: page.elements.filter((element) => element.id !== selection.id) }))
+      const idsToDelete = multiSelectedIds.size >= 2 ? new Set(multiSelectedIds) : new Set([selection.id])
+      updateActivePage((page) => ({ ...page, elements: page.elements.filter((element) => !idsToDelete.has(element.id)) }))
       select(selectedFrame ? { type: 'frame', id: selectedFrame.id } : null)
+      showToast(idsToDelete.size > 1 ? `Deleted ${idsToDelete.size} layers` : 'Deleted layer')
       return
     }
     if (frames.length <= 1) return
@@ -767,10 +783,21 @@ function CanvasEditor({
         const step = event.shiftKey ? 10 : 1
         const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
         const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
-        updateElement(selectedElement.id, {
-          x: Math.max(0, selectedElement.x + dx),
-          y: Math.max(0, selectedElement.y + dy)
-        })
+        if (multiSelectedIds.size >= 2) {
+          updateActivePage((page) => ({
+            ...page,
+            elements: page.elements.map((el) =>
+              multiSelectedIds.has(el.id) && !el.locked
+                ? { ...el, x: Math.max(0, el.x + dx), y: Math.max(0, el.y + dy) }
+                : el
+            )
+          }))
+        } else {
+          updateElement(selectedElement.id, {
+            x: Math.max(0, selectedElement.x + dx),
+            y: Math.max(0, selectedElement.y + dy)
+          })
+        }
       }
     }
 
@@ -1903,18 +1930,23 @@ function CanvasEditor({
                               onContextMenu={(event) => {
                                 event.preventDefault()
                                 event.stopPropagation()
-                                select({ type: 'element', id: element.id })
+                                const keepMulti = multiSelectedIds.has(element.id) && multiSelectedIds.size >= 2
+                                if (!keepMulti) select({ type: 'element', id: element.id })
+                                const isMultiNow = keepMulti || Boolean(element.groupId)
                                 setContextMenu({
                                   x: event.clientX,
                                   y: event.clientY,
-                                  title: element.name,
+                                  title: keepMulti ? `${multiSelectedIds.size} selected layers` : element.name,
                                   actions: [
                                     { id: 'dup', label: 'Duplicate', shortcut: 'Ctrl+D', onRun: () => {
                                       const copy: CanvasElement = { ...element, id: createId(element.type), name: `${element.name} copy`, x: element.x + 20, y: element.y + 20 }
                                       updateActivePage((page) => ({ ...page, elements: [...page.elements, copy] }))
                                       select({ type: 'element', id: copy.id })
+                                      showToast(`Duplicated ${element.name}`)
                                     } },
-                                    { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', onRun: () => { clipboardRef.current = { ...element } } },
+                                    { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', onRun: () => { clipboardRef.current = { ...element }; showToast(`Copied ${element.name}`) } },
+                                    ...(keepMulti ? [{ id: 'group', label: 'Group layers', shortcut: 'Ctrl+G', onRun: groupSelectedElements }] : []),
+                                    ...(isMultiNow && element.groupId ? [{ id: 'ungroup', label: 'Ungroup layers', shortcut: 'Ctrl+Shift+G', onRun: ungroupSelectedElements }] : []),
                                     { id: 'fwd', label: 'Bring forward', shortcut: ']', onRun: () => moveElementOrder(element.id, 'up') },
                                     { id: 'back', label: 'Send backward', shortcut: '[', onRun: () => moveElementOrder(element.id, 'down') },
                                     { id: 'lock', label: element.locked ? 'Unlock layer' : 'Lock layer', onRun: () => updateElement(element.id, { locked: !element.locked }) },
@@ -2187,6 +2219,12 @@ function CanvasEditor({
           actions={contextMenu.actions}
           onClose={() => setContextMenu(null)}
         />
+      )}
+
+      {canvasToast && (
+        <div className="canvas-toast" role="status" aria-live="polite">
+          {canvasToast}
+        </div>
       )}
     </section>
   )

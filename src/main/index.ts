@@ -301,6 +301,37 @@ ipcMain.handle('updates:open-release', async (_event, url: string) => {
   return false
 })
 
+const KIT_REGISTRY_URL = 'https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/registry.json'
+
+ipcMain.handle('kits:fetch-registry', async () => {
+  try {
+    const res = await fetch(KIT_REGISTRY_URL, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' }
+    })
+    if (!res.ok) return { ok: false, error: `Registry returned HTTP ${res.status}` }
+    const data = (await res.json()) as { kits?: unknown[] }
+    return { ok: true, kits: Array.isArray(data.kits) ? data.kits : [] }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not fetch kit registry.' }
+  }
+})
+
+ipcMain.handle('kits:fetch-pack', async (_event, url: string) => {
+  if (typeof url !== 'string' || !url.startsWith('https://raw.githubusercontent.com/LukaG712/')) {
+    return { ok: false, error: 'Only kit packs hosted on raw.githubusercontent.com/LukaG712/ are allowed.' }
+  }
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' }
+    })
+    if (!res.ok) return { ok: false, error: `Kit download returned HTTP ${res.status}` }
+    const pack = await res.json()
+    return { ok: true, pack }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not download UI kit pack.' }
+  }
+})
+
 function createWindow() {
   const isMac = process.platform === 'darwin'
   const iconPath = join(currentDirectory, '../../build/icon.png')

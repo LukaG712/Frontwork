@@ -53,6 +53,11 @@ export type FrontworkUpdatesBridge = {
   openRelease: (url: string) => Promise<boolean>
 }
 
+export type FrontworkKitsBridge = {
+  fetchRegistry: () => Promise<{ ok: boolean; kits?: unknown[]; error?: string }>
+  fetchPack: (url: string) => Promise<{ ok: boolean; pack?: unknown; error?: string }>
+}
+
 declare global {
   interface Window {
     frontwork: {
@@ -67,6 +72,7 @@ declare global {
       ai?: FrontworkAiBridge
       windowControls?: FrontworkWindowControls
       updates?: FrontworkUpdatesBridge
+      kits?: FrontworkKitsBridge
       liveCode?: FrontworkLiveCodeBridge
       storage?: FrontworkStorageBridge
     }

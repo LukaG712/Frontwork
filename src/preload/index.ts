@@ -75,5 +75,9 @@ contextBridge.exposeInMainWorld('frontwork', {
     loadRecovery: (projectId: string): Promise<RecoverySnapshot | null> => ipcRenderer.invoke('storage:load-recovery', projectId),
     clearRecovery: (projectId: string): Promise<void> => ipcRenderer.invoke('storage:clear-recovery', projectId),
     importImage: (projectId: string): Promise<{ url: string; filename: string; name: string } | null> => ipcRenderer.invoke('storage:import-image', projectId)
+  },
+  kits: {
+    fetchRegistry: (): Promise<{ ok: boolean; kits?: unknown[]; error?: string }> => ipcRenderer.invoke('kits:fetch-registry'),
+    fetchPack: (url: string): Promise<{ ok: boolean; pack?: unknown; error?: string }> => ipcRenderer.invoke('kits:fetch-pack', url)
   }
 })
