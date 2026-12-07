@@ -1,0 +1,56 @@
+name: Deploy Frontwork Showcase Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'kits/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm install
+
+      - name: Build showcase website
+        working-directory: website
+        run: npm run build
+
+      - name: Copy live kits JSON into dist/kits
+        run: |
+          mkdir -p website/dist/kits
+          cp -r kits/* website/dist/kits/
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

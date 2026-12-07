@@ -253,18 +253,21 @@ export async function critiqueFrameWithAi(
   snapshot: AiFrameSnapshot,
   fetchImpl: FetchLike = fetch
 ): Promise<AiResult<AiCritiqueResult>> {
-  const systemPrompt = `You are a product design critic inside Frontwork.
-Analyze the provided frame and elements for visual hierarchy, spacing, contrast, and copy clarity.
+  const systemPrompt = `You are a principal product design & accessibility critic inside Frontwork, auditing against Web Interface Guidelines:
+- Contrast & legibility: body text >= 4.5:1 contrast, headings/buttons >= 3:1; avoid low-contrast muted text on dark surfaces.
+- Interactive targets: primary buttons and inputs should be at least 36-44px tall with generous horizontal padding and clear action verbs.
+- Visual hierarchy & spacing: enforce an 8px spacing rhythm, clear typographic scale contrast between display/heading/body, and avoid cramped overlapping layers.
+- Restraint & clarity: prefer clean obsidian/neutral surfaces with a single primary accent color and concise, scannable copy.
 Return ONLY valid JSON:
 {
   "score": 82,
-  "summary": "Brief 1-sentence assessment",
+  "summary": "Brief 1-sentence assessment covering hierarchy, spacing, and accessibility",
   "suggestions": [
     {
       "title": "Short improvement title",
-      "detail": "Why it helps",
+      "detail": "Concrete reason citing hierarchy, spacing, contrast, or target size",
       "targetElementId": "existing element id from input",
-      "patch": { "color": "#1a1924", "background": "#6f5be8", "fontSize": 28, "borderRadius": 10 }
+      "patch": { "color": "#f4f4f5", "background": "#3b82f6", "fontSize": 28, "borderRadius": 10 }
     }
   ]
 }`
