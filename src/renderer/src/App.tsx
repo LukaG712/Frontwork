@@ -7,6 +7,9 @@ import type { FrontworkKitPack } from '../../shared/kitPack'
 import type { AstryxThemeId, CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
+import mascotFace from './assets/mascot-face.png'
+import mascotLeap from './assets/mascot-leap.png'
+import mascotSleep from './assets/mascot-sleep.png'
 import CanvasEditor from './CanvasEditor'
 import { CommandPalette, type CommandItem } from './components/CommandPalette'
 import { SettingsView } from './components/SettingsView'
@@ -503,7 +506,9 @@ function App() {
         <aside className="sidebar">
           <div className="sidebar-brand-row">
             <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
-              <span className="brand-mark">f</span>
+              <span className="brand-mark brand-mark-mascot">
+                <img src={mascotFace} alt="" aria-hidden="true" className="brand-mascot-img" />
+              </span>
               {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
             </button>
             <div className="sidebar-header-icons">
@@ -776,9 +781,14 @@ function HomeView({
     <div className="page-content home-content">
       <section className="welcome-card studio-launchpad">
         <div className="welcome-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> FRONTWORK STUDIO · LOCAL-FIRST</div>
-          <h1>Design, preview, and ship<br />interfaces at full speed.</h1>
-          <p>Visual canvas, Meta Astryx components, live code inspection, and multi-agent AI cursors — in one obsidian workspace.</p>
+          <div className="launchpad-hero-row">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line" /> FRONTWORK STUDIO · LOCAL-FIRST</div>
+              <h1>Design, preview, and ship<br />interfaces at full speed.</h1>
+              <p>Visual canvas, Meta Astryx components, live code inspection, and multi-agent AI cursors — in one obsidian workspace.</p>
+            </div>
+            <img src={mascotLeap} alt="Frontwork tiger mascot" className="launchpad-mascot-img" />
+          </div>
           <StudioComposer
             providerLabel={providerLabel}
             modelLabel={modelLabel}
@@ -842,8 +852,8 @@ function HomeView({
           </div>
         ) : (
           <div className="empty-recent">
-            <div className="empty-stack"><span /><span /><span /></div>
-            <div><strong>Your next project starts here</strong><p>Create a project or canvas to see it here.</p></div>
+            <img src={mascotSleep} alt="Sleeping Frontwork tiger mascot" className="empty-mascot-img" />
+            <div><strong>Your next project starts here</strong><p>Create a project or canvas to wake up your workspace.</p></div>
             <button className="text-button" onClick={() => onNavigate('Projects')}>Create a project <span aria-hidden="true">→</span></button>
           </div>
         )}

@@ -1,64 +1,123 @@
-# Frontwork
+<div align="center">
+  <img width="128" alt="Frontwork Crimson Tiger Mascot" src="build/icon.png" />
+  <h1 align="center">Frontwork</h1>
+  <p align="center">
+    <strong>The local-first visual design studio for React, Tailwind &amp; AI agents</strong>
+    <br />
+    Design on an obsidian infinite canvas, install live UI kits &amp; display fonts without rebuilding, and edit real React + Tailwind codebases visually.
+    <br />
+    <br />
+    <a href="https://github.com/LukaG712/Frontwork/releases/latest"><strong>→ Download Desktop App</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://lukag712.github.io/Frontwork-page/"><strong>→ Browse Live UI Kits</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://github.com/LukaG712/Frontwork/issues">Report Issue</a>
+  </p>
 
-**Frontwork** is a local-first desktop design & frontend studio built with Electron, React 19, TypeScript, and Vite. It brings together a visual design canvas, Meta's **Astryx Design System**, multi-provider AI with animated multiplayer agent cursors, live local-app inspection with diff-gated JSX/Tailwind code patching, and an MCP server for coding agents like `t3code`.
-
----
-
-## Key Capabilities (v0.1.0)
-
-### 1. Obsidian Studio UI & Custom Frameless Chrome
-- **True-black Obsidian Dark Mode** (default) + refined monochrome Light Mode with a 1-click topbar toggle.
-- **Custom 32px Frameless Titlebar** (`frame: false` on Windows/Linux, `hiddenInset` on macOS) with quick menu triggers and custom Minimize / Maximize / Close controls.
-- **Collapsible Sidebar Rail (`Ctrl+\`)** featuring a `+ New Canvas Project` button and live **Projects** quick-jump list with relative timestamps.
-- **Global Command Palette (`Ctrl+K`)** for fuzzy search across views, workspace actions, Astryx themes, page templates, UI Kit components, and AI commands.
-
-### 2. Visual Canvas Engine
-- Multi-page documents with atomic local filesystem persistence (`userData/storage`) and crash-recovery snapshots.
-- Frames with viewport presets, Auto-Layout (`flex-row` / `flex-col`, gap, padding, align, justify), 8-point resize handles, snap alignment guides, toggleable dot grid, and configurable snap-to-grid (`4px` / `8px` / `16px`).
-- **Inline Text Editing:** Double-click any text or button layer on the canvas to edit inline.
-- **Rich Layer Styling:** Color/Radius/Typography design tokens, CSS linear gradient fills, custom border width & color, shadows, opacity, and prototype click links + hover animations.
-- **Pro Ergonomics:** Right-click obsidian **Context Menu**, **Layer Search**, `Ctrl+C`/`Ctrl+V` copy-paste, `Ctrl+D` duplicate, `Shift+1` Zoom-to-Fit, `[` / `]` layer reordering, `Shift+Click` multi-select + Align/Distribute, canvas review comments, and full Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`).
-
-### 3. Meta Astryx Design System Integration (MIT)
-- Powered by `@astryxdesign/core` and all **7 official Astryx themes** (`Neutral`, `Matcha`, `Butter`, `Chocolate`, `Stone`, `Gothic`, `Y2K`).
-- **Live Canvas Rendering:** Astryx components (`Button`, `Badge`, `Banner`, `Card`, `TextInput`, `Switch`, `Avatar`, `Text`) render live inside the Canvas and Design Preview and re-theme instantly when switching Astryx themes.
-- **4 Full-Section Page Templates:** Drop `SaaS Dashboard`, `Settings & Preferences`, `3-Tier Pricing`, or `Auth Sign-In` onto the canvas in 1 click.
-- **Libraries & Tokens:** Built-in Frontwork UI Kit, Astryx component catalog, linked Color/Spacing/Radius/Typography tokens, and W3C `.tokens.json` import/export.
-
-### 4. Multi-Provider AI Studio & Multiplayer Agent Cursors
-- **BYOK Providers:** OpenRouter, OpenAI, and Anthropic Claude with editable Base URL & Model.
-- **OS-Encrypted Key Vault:** API keys are encrypted via Electron `safeStorage` (Windows DPAPI / macOS Keychain / Linux Secret Service) — never stored in `localStorage` or project JSON.
-- **4 AI Workflows:**
-  1. **AI Canvas Generator (`Ctrl+J`):** Generate a new frame or **Refine current frame** in place with optional Astryx UI generation and prompt history.
-  2. **AI Design Critique & Auto-Polish:** Score contrast/hierarchy/spacing in the Inspector `AI ✦` tab and apply fixes in 1 click.
-  3. **AI Theme & Token Generator:** Generate cohesive Color & Radius palettes in Libraries.
-  4. **AI Live Code Assistant:** Propose surgical JSX/Tailwind diffs on live local web apps, gated through `DiffReviewModal`.
-- **Multiplayer AI Agent Cursors:** 4 specialist Figma-style agent cursors (`Layout`, `Typography`, `Interaction`, `Polish`) glide across the canvas as elements are built or polished, respecting `prefers-reduced-motion` and Settings.
-
-### 5. Live Local App Editing, Code Export & MCP Server
-- **Live Website Preview:** Run your local dev server (`npm run dev`, etc.), inspect elements inside a sandboxed `<webview>` (Desktop + Mobile split view, route bar, server console), and apply surgical Babel AST + `tailwind-merge` + `magic-string` patches through a unified **Diff Review Modal** with 1-click revert.
-- **Multi-Format Export:** Export frames to **React + Tailwind**, **Astryx React (`@astryxdesign/core`)**, **Next.js App Router**, **HTML + CSS**, **SVG / 2x PNG Image**, **CSS Tokens**, **W3C `.tokens.json`**, or portable **`.frontwork.json`** (with project duplication & `.frontwork.json` import).
-- **MCP Server (`out/main/mcp.js`):** Connect Frontwork directly to `t3code` or any stdio MCP client.
-
-### 6. Categorized Pro Settings Suite
-- 5 dedicated sections (**General**, **Canvas & Editor**, **AI & Agents**, **Export & Dev**, **Shortcuts & Data**) including UI Density (`Comfortable` / `Compact`), grid/zoom/autosave/frame/export defaults, searchable keyboard shortcuts, and JSON settings backup/restore.
+  <p align="center">
+    <a href="https://github.com/LukaG712/Frontwork/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/LukaG712/Frontwork?style=flat-square&color=3b82f6" /></a>
+    <a href="https://github.com/LukaG712/Frontwork/actions/workflows/ci.yml"><img alt="CI Status" src="https://img.shields.io/github/actions/workflow/status/LukaG712/Frontwork/ci.yml?style=flat-square&label=CI" /></a>
+    <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-18181b?style=flat-square" />
+    <a href="https://lukag712.github.io/Frontwork-page/"><img alt="Live UI Kits" src="https://img.shields.io/badge/UI%20Kits-121%2B%20Components-db2777?style=flat-square" /></a>
+  </p>
+</div>
 
 ---
 
-## Development
+# A Local-First, Visual-First Studio for Interfaces & Code
+
+Craft dashboards, landing pages, and interactive prototypes on a matte-obsidian canvas built for speed. Preview your live React + Vite + Tailwind app side by side, inspect & patch real source files with AST diffs, and let your own AI models generate or critique frames with animated multi-agent cursors.
+
+## Why Frontwork
+
+- **Obsidian Pro-Tool Canvas.** Multi-page frames, drag-box marquee selection, layer grouping (`Ctrl+G` / `Ctrl+Shift+G`), inline double-click text editing, smart snap guides, borders, CSS gradients, right-click context menus, and 12 commercial-free display fonts.
+- **Live UI Kit Registry — Zero App Rebuilds.** Browse and visually preview community & official `.frontwork-kit.json` libraries directly inside Frontwork (or on the [Showcase Website](https://lukag712.github.io/Frontwork-page/)) and install them in 1 click without downloading a new installer.
+- **Bring Your Own AI Provider.** Connect **OpenRouter**, **OpenAI**, or **Anthropic Claude** using OS-encrypted `safeStorage` keychain storage — no Frontwork account or cloud proxy required.
+- **Real Codebase Live Editing.** Point Frontwork at any local React + Vite + Tailwind repo, run your dev server inside a sandboxed loopback preview, click any live DOM element, and apply clean Babel/Tailwind source diffs with 1-click Undo/Revert.
+- **Built-In Meta Astryx Design System.** Switch across all 7 official `@astryxdesign/core` themes (`Neutral`, `Matcha`, `Butter`, `Chocolate`, `Stone`, `Gothic`, `Y2K`) live on the canvas and export clean React 19 code.
+- **Hardened Local-First Security.** Context isolation, strict production CSP, navigation & popup guards, shell-injection blocking, path-traversal validation, OS-keychain secrets, and zero telemetry.
+
+## What You Can Do With Frontwork
+
+- [x] **Design on a Pro Visual Canvas**
+  - [x] Multi-page frames with Desktop, Tablet, and Mobile presets + Flex Auto-Layout
+  - [x] Drag-box marquee selection, `Ctrl+G` / `Ctrl+Shift+G` layer grouping, and synchronized multi-layer drag/nudge/delete
+  - [x] Double-click inline text editing, border controls, CSS gradient fills, shadows, and opacity
+  - [x] Right-click context menu, searchable Layers panel, Undo/Redo history, and `Ctrl+K` Command Palette
+- [x] **Install Live UI Kits & Commercial-Free Display Fonts**
+  - [x] **Frontwork Studio Kit** (93 obsidian dashboard, agentic & chart components + 16 semantic tokens)
+  - [x] **Frontwork Display Type Pack** (12 commercial-free SIL OFL / Apache 2.0 streetwear, poster, brutalist, pixel & handwritten fonts)
+  - [x] Live interactive **Kit Preview Modal** before installing + offline `.frontwork-kit.json` import/export
+  - [x] W3C `.tokens.json` design token import + live color, spacing, and radius tokens
+- [x] **Design With AI Agents & MCP**
+  - [x] Interactive **Studio Prompt Composer** on Home + `Ctrl+J` AI Canvas Generator
+  - [x] **Web Interface Guidelines** AI Design Critique with 1-click Auto-Polish patches
+  - [x] Animated multi-agent cursors during canvas choreography
+  - [x] Built-in stdio **MCP Server** (`npm run mcp`) + official Agent Skill (`npx skills add LukaG712/Frontwork`)
+- [x] **Export & Ship**
+  - [x] Export to **React + Tailwind**, **React 19 + Meta Astryx**, **HTML/CSS**, **SVG**, and **2x PNG**
+  - [x] Portable `.frontwork.json` project export, import, and duplication
+  - [x] **1-Click Background Update & Restart** in Settings
+
+## Getting Started
+
+### Download the Desktop App (Recommended)
+
+Grab the latest installer from **[GitHub Releases](https://github.com/LukaG712/Frontwork/releases/latest)**:
+
+- **Windows (`x64`)** — `Frontwork-*-x64-setup.exe` (NSIS installer with background silent auto-updates)
+- **macOS (`arm64` · `x64`)** — `Frontwork-*-arm64.dmg` / `Frontwork-*-x64.dmg`
+- **Linux (`x64`)** — `Frontwork-*-x64.AppImage` & `.deb`
+
+### Add the Frontwork Agent Skill
 
 ```bash
-npm install
-npm run dev          # Launch Electron + Vite dev studio
-npm run typecheck    # TypeScript verification
-npm test             # Run Vitest suite
-npm run build        # Build main, CommonJS preloads, MCP server & renderer
+npx skills add LukaG712/Frontwork
 ```
 
-## Packaging
+### Build From Source
 
 ```bash
-npm run package:win    # Windows NSIS installer (.exe)
-npm run package:mac    # macOS (.dmg / .zip)
-npm run package:linux  # Linux (.AppImage / .deb)
+git clone --recurse-submodules https://github.com/LukaG712/Frontwork.git
+cd Frontwork
+npm ci
+npm run dev
 ```
+
+Run verification:
+
+```bash
+npm run typecheck && npm test && npm run build
+```
+
+## Live UI Kit Registry
+
+Every kit below can be previewed on **[lukag712.github.io/Frontwork-page](https://lukag712.github.io/Frontwork-page/)** or installed in 1 click inside **Frontwork → Libraries → Kit Registry**:
+
+| Kit | Category | Contents |
+|---|---|---|
+| **Frontwork Studio Kit** | Dashboard & Agentic | 93 components (Foundations, 50 Base, 19 Agentic Blocks, 19 Charts) · 16 tokens |
+| **Frontwork Display Type Pack** | Display Typography | 12 commercial-free SIL OFL / Apache 2.0 display fonts · 6 poster tokens |
+| **Obsidian SaaS Pro** | SaaS | 6 high-contrast dark SaaS primitives · 5 tokens |
+| **Glass & Commerce** | E-Commerce | 5 storefront & checkout components · 4 tokens |
+| **Minimal Editorial** | Editorial | 5 warm paper-and-ink publishing components · 4 tokens |
+
+## Tech Stack
+
+| Layer | Stack |
+|---|---|
+| **Desktop Shell** | [Electron](https://www.electronjs.org/) · `electron-vite` · `electron-builder` · OS `safeStorage` |
+| **Renderer & UI** | [React 19](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Meta Astryx (`@astryxdesign/core`)](https://astryx.atmeta.com/) |
+| **Showcase Website** | [`@ui-sdk/react`](https://ui-sdk.dev/) · React 19 · Vite ([`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page) submodule at `website/`) |
+| **Live Code & AI** | `@babel/parser` · `magic-string` · `tailwind-merge` · `diff` · OpenRouter / OpenAI / Anthropic · stdio MCP |
+| **Testing & CI** | [Vitest](https://vitest.dev/) · Testing Library · GitHub Actions (Windows, Linux & macOS) |
+
+## Repository Layout
+
+- `src/main/` — Electron main process, security guards (`security.ts`), storage, AI client, Babel/Tailwind codegen
+- `src/preload/` — Sandboxed CommonJS preload bridges (`index.cjs`, `previewPreload.cjs`)
+- `src/renderer/` — Obsidian Studio UI, Canvas Editor, Libraries & Kit Registry, Settings, Live Inspector
+- `src/mcp/` — Stdio Model Context Protocol server (`out/main/mcp.js`)
+- `kits/` — Live GitHub UI Kit Registry (`registry.json`) and `.frontwork-kit.json` packs
+- `skills/frontwork/` — Official `SKILL.md` for coding agents
+- `website/` — Git submodule pointing to [`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page)
