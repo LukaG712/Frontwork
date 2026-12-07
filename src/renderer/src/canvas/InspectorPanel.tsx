@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AiCritiqueResult, AiCritiqueSuggestion } from '../../../shared/aiTypes'
+import { ensureDisplayFontsLoaded, FRONTWORK_DISPLAY_FONTS } from '../../../shared/fontCatalog'
 import {
   defaultTypographyTokens,
   FRAME_PRESETS,
@@ -339,6 +340,23 @@ export function InspectorPanel({
                       <option value="">Custom typography</option>
                       {defaultTypographyTokens.map((token) => (
                         <option value={token.id} key={token.id}>{token.name} ({token.fontSize}px / {token.fontWeight})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="canvas-field">
+                    <span>Font family</span>
+                    <select
+                      aria-label="Font family"
+                      value={selectedElement.fontFamily ?? ''}
+                      onChange={(event) => {
+                        const next = event.target.value || undefined
+                        if (next) ensureDisplayFontsLoaded()
+                        onUpdateElement(selectedElement.id, { fontFamily: next })
+                      }}
+                    >
+                      <option value="">System UI (Default)</option>
+                      {FRONTWORK_DISPLAY_FONTS.map((font) => (
+                        <option key={font.id} value={font.family}>{font.name} — {font.style}</option>
                       ))}
                     </select>
                   </label>

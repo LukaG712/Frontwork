@@ -72,6 +72,7 @@ export function normalizeKitPack(raw: unknown): FrontworkKitPack {
         background: asString(item.background, '#18181f'),
         fontSize: asNumber(item.fontSize, 15),
         fontWeight: ((['400', '500', '600', '700'].includes(String(item.fontWeight)) ? String(item.fontWeight) : '500') as LibraryComponent['fontWeight']),
+        fontFamily: typeof item.fontFamily === 'string' && item.fontFamily.trim() ? item.fontFamily.trim() : undefined,
         borderRadius: asNumber(item.borderRadius, 10),
         category: asString(item.category, category),
         imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : undefined,

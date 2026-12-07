@@ -46,6 +46,7 @@ export type LibraryComponent = {
   imageFit?: ImageFit
   fontSize?: number
   fontWeight?: FontWeight
+  fontFamily?: string
   borderRadius?: number
   astryxComponent?: string
   astryxVariant?: string
@@ -164,6 +165,7 @@ export type CanvasElement = {
   imageFit?: ImageFit
   fontSize?: number
   fontWeight?: FontWeight
+  fontFamily?: string
   textAlign?: TextAlign
   borderRadius?: number
   borderWidth?: number

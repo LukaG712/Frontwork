@@ -13,6 +13,7 @@ import {
   type AstryxPageTemplate
 } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
 import { buildKitPackFromLibrary, normalizeKitPack, type FrontworkKitPack, type KitRegistryEntry } from '../../shared/kitPack'
 import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
@@ -175,6 +176,12 @@ export function LibrariesView({
     })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (components.some((c) => Boolean(c.fontFamily))) {
+      ensureDisplayFontsLoaded()
+    }
+  }, [components])
 
   const savedCategories = useMemo(() => {
     const cats = new Set<string>()
@@ -733,6 +740,7 @@ export function LibrariesView({
                   borderRadius: component.borderRadius,
                   fontSize: component.fontSize ? Math.min(component.fontSize, 13) : 12,
                   fontWeight: component.fontWeight,
+                  fontFamily: component.fontFamily,
                   whiteSpace: 'pre-line',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
