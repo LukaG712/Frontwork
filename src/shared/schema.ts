@@ -47,6 +47,8 @@ export type LibraryComponent = {
   fontSize?: number
   fontWeight?: FontWeight
   borderRadius?: number
+  astryxComponent?: string
+  astryxVariant?: string
 }
 
 export type ColorToken = {
@@ -68,6 +70,8 @@ export type TypographyToken = {
   fontWeight: FontWeight
 }
 
+export type AstryxThemeId = 'neutral' | 'matcha' | 'butter' | 'chocolate' | 'stone' | 'gothic' | 'y2k'
+
 export type AssistantSettings = {
   enabled: boolean
   provider?: 'openai' | 'anthropic' | 'openrouter'
@@ -79,6 +83,7 @@ export type AssistantSettings = {
 export type WorkspaceSettings = {
   workspaceName: string
   theme: 'system' | 'light' | 'dark'
+  astryxTheme?: AstryxThemeId
   confirmDelete: boolean
   assistant?: AssistantSettings
 }
@@ -145,6 +150,8 @@ export type CanvasElement = {
   borderWidth?: number
   borderColor?: string
   shadow?: ShadowSize
+  astryxComponent?: string
+  astryxVariant?: string
 }
 
 export type CanvasComment = {
@@ -373,9 +380,14 @@ export function normalizeSettings(saved: unknown): WorkspaceSettings {
         animateCursors: typeof rawAssistant.animateCursors === 'boolean' ? rawAssistant.animateCursors : true
       }
     : undefined
+  const validAstryxThemes: AstryxThemeId[] = ['neutral', 'matcha', 'butter', 'chocolate', 'stone', 'gothic', 'y2k']
+  const astryxTheme: AstryxThemeId = typeof saved.astryxTheme === 'string' && validAstryxThemes.includes(saved.astryxTheme as AstryxThemeId)
+    ? (saved.astryxTheme as AstryxThemeId)
+    : 'neutral'
   return {
     workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
     theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
+    astryxTheme,
     confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete,
     ...(assistant ? { assistant } : {})
   }

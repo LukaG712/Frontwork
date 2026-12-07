@@ -2,6 +2,25 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.7.0: Meta Astryx Design System Integration
+
+### Changes
+
+- Installed `@astryxdesign/core`, all 7 official Astryx themes (`neutral`, `matcha`, `butter`, `chocolate`, `stone`, `gothic`, `y2k`), and `@stylexjs/stylex`.
+- Wrapped Frontwork in `@astryxdesign/core/theme`'s `<Theme>` provider (`src/renderer/src/App.tsx`, `src/renderer/src/astryxThemes.ts`), imported Astryx core + theme stylesheets in `src/renderer/src/main.tsx`, and added live `@astryxdesign/core` `<Badge>` and `<Button>` components across the studio topbar, Settings, and Libraries.
+- Created `src/shared/astryxCatalog.ts` with all 7 official Astryx themes and 16 categorized `@astryxdesign/core` component primitives.
+- Added the **Astryx Design System (Meta · MIT)** section in **Libraries** (7-theme live switcher, one-click Astryx theme token import, categorized Astryx component kit) and **Settings → Appearance** (Astryx theme selector + live component preview), plus **Command Palette (`Ctrl+K`)** commands for switching Astryx themes and inserting Astryx components.
+- Added **Astryx React (`@astryxdesign/core`)** export target (`exportFrameToAstryxReact` + `ExportModal` tab) generating clean React 19 code with `<Theme>` and `@astryxdesign/core/*` imports.
+- Bumped `package.json` to `0.7.0`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR for `v0.7-astryx-integration`, merge to `main`, and tag `v0.7.0` for multi-OS release installers.
+
 ## 2026-12-07 — Frontwork v0.6.0: Pro-Tool Studio UI/UX, Multi-Provider AI & Multiplayer Agent Cursors
 
 ### Changes

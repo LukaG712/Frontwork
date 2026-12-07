@@ -317,3 +317,93 @@ export function exportFrameToHtmlCss(
     ''
   ].join('\n')
 }
+
+export type AstryxExportOptions = ExportOptions & {
+  astryxTheme?: 'neutral' | 'matcha' | 'butter' | 'chocolate' | 'stone' | 'gothic' | 'y2k'
+}
+
+export function exportFrameToAstryxReact(
+  frame: CanvasFrame,
+  elements: CanvasElement[],
+  options: AstryxExportOptions = {}
+): string {
+  const themeId = options.astryxTheme ?? 'neutral'
+  const themeExport = `${themeId}Theme`
+  const themePkg = `@astryxdesign/theme-${themeId}`
+  const componentName = toPascalCase(frame.name)
+  const frameElements = elements.filter((el) => el.frameId === frame.id && el.visible !== false)
+  const isFlex = frame.layoutMode === 'flex-row' || frame.layoutMode === 'flex-col'
+
+  const coreImports = new Set<string>()
+  const lines = frameElements.map((el) => {
+    const posStyle = isFlex
+      ? `style={{ width: ${el.width}, minHeight: ${el.height} }}`
+      : `style={{ position: 'absolute', left: ${el.x}, top: ${el.y}, width: ${el.width}, height: ${el.height} }}`
+
+    const clickProp = el.linkFrameId ? ` onClick={() => onNavigate?.('${escapeAttr(el.linkFrameId)}')}` : ''
+    const astryxName = el.astryxComponent
+
+    if (astryxName === 'Badge') {
+      coreImports.add('Badge')
+      return `        <div ${posStyle}><Badge label="${escapeAttr(el.text || el.name)}" variant="${escapeAttr(el.astryxVariant ?? 'neutral')}" /></div>`
+    }
+    if (astryxName === 'Banner') {
+      coreImports.add('Banner')
+      return `        <div ${posStyle}><Banner title="${escapeAttr(el.text || el.name)}" /></div>`
+    }
+    if (astryxName === 'Card' || astryxName === 'ClickableCard') {
+      coreImports.add('Card')
+      return `        <Card ${posStyle}>${el.text ? escapeJsxText(el.text) : `{/* ${escapeJsxText(el.name)} */}`}</Card>`
+    }
+    if (astryxName === 'TextInput' || astryxName === 'SearchInput') {
+      coreImports.add('TextInput')
+      return `        <div ${posStyle}><TextInput label="${escapeAttr(el.name)}" placeholder="${escapeAttr(el.text)}" /></div>`
+    }
+    if (astryxName === 'Button' || el.type === 'button') {
+      coreImports.add('Button')
+      const variant = el.astryxVariant === 'secondary' ? 'secondary' : 'primary'
+      return `        <div ${posStyle}><Button label="${escapeAttr(el.text || el.name)}" variant="${variant}"${clickProp} /></div>`
+    }
+    if (el.type === 'text') {
+      coreImports.add('Text')
+      return `        <div ${posStyle}><Text>${escapeJsxText(el.text)}</Text></div>`
+    }
+    if (el.type === 'image') {
+      const src = el.imageUrl ? escapeAttr(el.imageUrl) : '/placeholder.png'
+      return `        <img src="${src}" alt="${escapeAttr(el.name)}" ${posStyle} />`
+    }
+    coreImports.add('Card')
+    return `        <Card ${posStyle} />`
+  })
+
+  const importStatements = [
+    `// Install: npm install @astryxdesign/core ${themePkg} @stylexjs/stylex`,
+    `// In your root CSS:`,
+    `//   @import '${themePkg}/fonts.css';`,
+    `//   @import '@astryxdesign/core/reset.css';`,
+    `//   @import '@astryxdesign/core/astryx.css';`,
+    `//   @import '${themePkg}/theme.css';`,
+    `import { Theme } from '@astryxdesign/core/theme'`,
+    `import { ${themeExport} } from '${themePkg}/built'`,
+    ...Array.from(coreImports).sort().map((comp) => `import { ${comp} } from '@astryxdesign/core/${comp}'`)
+  ]
+
+  const containerStyle = isFlex
+    ? `display: 'flex', flexDirection: '${frame.layoutMode === 'flex-row' ? 'row' : 'column'}', gap: ${frame.gap ?? 16}, padding: ${frame.padding ?? 24}, width: ${frame.width}, minHeight: ${frame.height}`
+    : `position: 'relative', width: ${frame.width}, height: ${frame.height}`
+
+  return [
+    ...importStatements,
+    '',
+    `export function ${componentName}({ onNavigate }: { onNavigate?: (frameId: string) => void }) {`,
+    '  return (',
+    `    <Theme theme={${themeExport}}>`,
+    `      <section aria-label="${escapeAttr(frame.name)}" style={{ ${containerStyle} }}>`,
+    ...lines,
+    '      </section>',
+    '    </Theme>',
+    '  )',
+    '}',
+    ''
+  ].join('\n')
+}
