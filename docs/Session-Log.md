@@ -2,6 +2,22 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.5: 2x Faster macOS Builds & Interactive Kit Preview Modal
+
+### Changes
+
+- **2x Faster macOS Release Packaging (`electron-builder.yml`):** Removed duplicate macOS `.zip` targets (`arm64` + `x64`), keeping `.dmg` (`arm64` + `x64`) so macOS packaging runs roughly twice as fast.
+- **Interactive Kit Preview Modal (`KitPreviewModal.tsx` + `WorkspaceViews.tsx` + `styles.css`):** Added a **Preview** button on every card in **Libraries → Live UI Kit Registry** that fetches and visually renders every component and color token swatch (with search, category pills, and auto-loaded display fonts) before installing.
+- **Version:** Bumped `package.json` to `0.1.5`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR #21 for `v0.1.5-fast-mac-and-kit-preview` into `main`. Once `LukaG712/Frontwork-page` is public/attached, add it as a submodule and build the `@ui-sdk/react` showcase website there.
+
 ## 2026-12-07 — Frontwork v0.1.4: Desktop Security Hardening, Self-Made Studio Composer & 1-Click Background Update & Restart
 
 ### Changes
