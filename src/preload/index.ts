@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('frontwork', {
       return () => ipcRenderer.removeListener('window:maximized-changed', handle)
     }
   },
+  updates: {
+    check: (): Promise<{ ok: boolean; currentVersion: string; latestVersion?: string; hasUpdate?: boolean; releaseUrl?: string; error?: string }> =>
+      ipcRenderer.invoke('updates:check'),
+    openRelease: (url: string): Promise<boolean> => ipcRenderer.invoke('updates:open-release', url)
+  },
   liveCode: {
     stagePatch: (request: VisualPatchRequest): Promise<{ ok: true; summary: ChangeSetSummary } | { ok: false; error: string }> =>
       ipcRenderer.invoke('live-code:stage-patch', request),

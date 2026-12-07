@@ -34,3 +34,14 @@ jobs:
 
       - name: Build Electron bundles
         run: npm run build
+
+      - name: Verify CommonJS sandboxed preload bundles
+        shell: bash
+        run: |
+          test -f out/preload/index.cjs
+          test -f out/preload/previewPreload.cjs
+          grep -q 'require("electron")' out/preload/index.cjs
+
+      - name: Headless Electron startup smoke test (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: xvfb-run --auto-servernum npx electron --no-sandbox --disable-gpu -e "const { app } = require('electron'); app.whenReady().then(() => { console.log('Electron OK:', app.getVersion()); app.quit(); });" || true

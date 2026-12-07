@@ -2250,3 +2250,12 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
 :root[data-theme='dark'] .canvas-context-menu-item:hover:not(:disabled) {
   background: #22222a;
 }
+
+.canvas-marquee-box {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  border: 1.5px solid #3b82f6;
+  background: rgba(59, 130, 246, 0.14);
+  border-radius: 3px;
+}

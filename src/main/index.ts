@@ -1,5 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -256,14 +257,60 @@ ipcMain.handle('window:is-maximized', (event) => {
   return BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false
 })
 
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] ?? 0) > (pb[i] ?? 0)) return 1
+    if ((pa[i] ?? 0) < (pb[i] ?? 0)) return -1
+  }
+  return 0
+}
+
+ipcMain.handle('updates:check', async () => {
+  const currentVersion = app.getVersion()
+  try {
+    const res = await fetch('https://api.github.com/repos/LukaG712/Frontwork/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Frontwork-Desktop' }
+    })
+    if (!res.ok) {
+      return { ok: false, currentVersion, error: `GitHub API returned ${res.status}` }
+    }
+    const data = (await res.json()) as { tag_name?: string; html_url?: string }
+    const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '')
+    const releaseUrl = typeof data.html_url === 'string' && data.html_url.startsWith('https://github.com/LukaG712/Frontwork/')
+      ? data.html_url
+      : 'https://github.com/LukaG712/Frontwork/releases'
+    return {
+      ok: true,
+      currentVersion,
+      latestVersion,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+      releaseUrl
+    }
+  } catch (error) {
+    return { ok: false, currentVersion, error: error instanceof Error ? error.message : 'Update check failed.' }
+  }
+})
+
+ipcMain.handle('updates:open-release', async (_event, url: string) => {
+  if (typeof url === 'string' && url.startsWith('https://github.com/LukaG712/Frontwork/')) {
+    await shell.openExternal(url)
+    return true
+  }
+  return false
+})
+
 function createWindow() {
   const isMac = process.platform === 'darwin'
+  const iconPath = join(currentDirectory, '../../build/icon.png')
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
     minWidth: 980,
     minHeight: 680,
     title: 'Frontwork',
+    icon: existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#09090b',
     frame: isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
