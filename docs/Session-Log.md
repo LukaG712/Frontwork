@@ -2,6 +2,24 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.8.0: Live Astryx Rendering, Page Templates, Pro Canvas Ergonomics & Smarter AI Studio
+
+### Changes
+
+- **Live Astryx Rendering & Inspector Controls:** Added `AstryxElementRenderer.tsx` to render real `@astryxdesign/core` components (`Button`, `Badge`, `Banner`, `Card`, `TextInput`, `Switch`, `Avatar`, `Text`) directly inside Canvas edit mode and Design Preview so switching any of the 7 Astryx themes updates canvas components live. Added **Astryx component** and **Astryx variant** controls to `InspectorPanel.tsx`.
+- **Astryx Page Templates:** Added 4 full-section Astryx templates (`SaaS Dashboard`, `Settings & Preferences`, `3-Tier Pricing`, `Auth Sign-In`) to `astryxCatalog.ts`, **Libraries**, and **Command Palette (`Ctrl+K`)**, inserting onto the canvas as a single undo step with multiplayer AI agent cursor choreography.
+- **Pro Canvas Ergonomics:** Added `Ctrl+C`/`Ctrl+V` copy-paste, `Shift+1` Zoom-to-Fit + toolbar Fit button, toggleable dot grid (`Grid`), 8px snap-to-grid (`8px`), and `[`/`]` keyboard layer reordering in `CanvasEditor.tsx`.
+- **Smarter AI Studio:** Upgraded `generateCanvasWithAi` and `AiPromptBar.tsx` with **New frame** vs **Refine current frame** in-place mode, **Astryx UI** generation toggle, and recent prompt history chips.
+- Bumped `package.json` to `0.8.0`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR #10 for `v0.8-studio-expansion`, review, merge to `main`, and tag `v0.8.0` for multi-OS release installers.
+
 ## 2026-12-07 — Frontwork v0.7.0: Meta Astryx Design System Integration
 
 ### Changes

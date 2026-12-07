@@ -218,6 +218,42 @@ export function InspectorPanel({
                 />
               </label>
 
+              <div className="canvas-field-grid">
+                <label className="canvas-field">
+                  <span>Astryx component</span>
+                  <select
+                    aria-label="Astryx component"
+                    value={selectedElement.astryxComponent ?? ''}
+                    onChange={(event) => onUpdateElement(selectedElement.id, {
+                      astryxComponent: event.target.value || undefined
+                    })}
+                  >
+                    <option value="">Plain layer</option>
+                    <option value="Button">Button</option>
+                    <option value="Badge">Badge</option>
+                    <option value="Banner">Banner</option>
+                    <option value="Card">Card</option>
+                    <option value="TextInput">TextInput</option>
+                    <option value="Switch">Switch</option>
+                    <option value="Avatar">Avatar</option>
+                    <option value="Text">Text</option>
+                  </select>
+                </label>
+                {selectedElement.astryxComponent === 'Button' && (
+                  <label className="canvas-field">
+                    <span>Astryx variant</span>
+                    <select
+                      aria-label="Astryx variant"
+                      value={selectedElement.astryxVariant ?? 'primary'}
+                      onChange={(event) => onUpdateElement(selectedElement.id, { astryxVariant: event.target.value })}
+                    >
+                      <option value="primary">Primary</option>
+                      <option value="secondary">Secondary</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+
               {selectedElement.type !== 'rectangle' && selectedElement.type !== 'image' && (
                 <label className="canvas-field canvas-field-stack">
                   <span>Text</span>

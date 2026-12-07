@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
+export type AiPromptOptions = {
+  mode: 'new-frame' | 'refine-frame'
+  useAstryx: boolean
+}
+
 type AiPromptBarProps = {
   open: boolean
   busy: boolean
   error?: string
   providerLabel: string
-  onSubmit: (prompt: string) => void
+  activeFrameName?: string
+  recentPrompts?: string[]
+  onSubmit: (prompt: string, options: AiPromptOptions) => void
   onClose: () => void
   onOpenSettings?: () => void
 }
@@ -22,11 +29,15 @@ export function AiPromptBar({
   busy,
   error,
   providerLabel,
+  activeFrameName,
+  recentPrompts = [],
   onSubmit,
   onClose,
   onOpenSettings
 }: AiPromptBarProps) {
   const [prompt, setPrompt] = useState('')
+  const [mode, setMode] = useState<'new-frame' | 'refine-frame'>('new-frame')
+  const [useAstryx, setUseAstryx] = useState(true)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -35,25 +46,59 @@ export function AiPromptBar({
 
   if (!open) return null
 
+  function submitPrompt(text: string) {
+    const trimmed = text.trim()
+    if (!trimmed || busy) return
+    onSubmit(trimmed, { mode: activeFrameName ? mode : 'new-frame', useAstryx })
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const trimmed = prompt.trim()
-    if (!trimmed || busy) return
-    onSubmit(trimmed)
+    submitPrompt(prompt)
   }
 
   return (
     <section className="ai-prompt-bar" aria-label="AI canvas generator">
       <div className="ai-prompt-header">
         <span className="ai-prompt-badge">✦ Ask AI · {providerLabel}</span>
-        <button type="button" className="ai-prompt-close" aria-label="Close AI prompt" onClick={onClose}>×</button>
+        <div className="ai-prompt-toggles">
+          <div className="ai-mode-pills" role="group" aria-label="Generation target">
+            <button
+              type="button"
+              className={`ai-mode-pill${mode === 'new-frame' ? ' is-active' : ''}`}
+              onClick={() => setMode('new-frame')}
+            >
+              New frame
+            </button>
+            <button
+              type="button"
+              className={`ai-mode-pill${mode === 'refine-frame' ? ' is-active' : ''}`}
+              disabled={!activeFrameName}
+              onClick={() => setMode('refine-frame')}
+              title={activeFrameName ? `Refine “${activeFrameName}” in place` : 'Select a frame to refine'}
+            >
+              Refine {activeFrameName ? `“${activeFrameName}”` : 'frame'}
+            </button>
+          </div>
+          <label className="ai-astryx-toggle">
+            <input
+              type="checkbox"
+              checked={useAstryx}
+              onChange={(event) => setUseAstryx(event.target.checked)}
+            />
+            <span>Astryx UI</span>
+          </label>
+          <button type="button" className="ai-prompt-close" aria-label="Close AI prompt" onClick={onClose}>×</button>
+        </div>
       </div>
 
       <form className="ai-prompt-form" onSubmit={handleSubmit}>
         <input
           ref={inputRef}
           aria-label="AI canvas prompt"
-          placeholder="Describe a UI section or screen to generate onto the canvas…"
+          placeholder={mode === 'refine-frame' && activeFrameName
+            ? `Describe how to improve “${activeFrameName}”…`
+            : 'Describe a UI section or screen to generate onto the canvas…'}
           value={prompt}
           disabled={busy}
           onChange={(event) => setPrompt(event.target.value)}
@@ -65,12 +110,12 @@ export function AiPromptBar({
           }}
         />
         <button type="submit" className="ai-prompt-submit" disabled={busy || !prompt.trim()}>
-          {busy ? 'Agents building…' : 'Generate'}
+          {busy ? 'Agents building…' : mode === 'refine-frame' ? 'Refine' : 'Generate'}
         </button>
       </form>
 
       <div className="ai-starter-chips">
-        {STARTER_PROMPTS.map((chip) => (
+        {(recentPrompts.length > 0 ? recentPrompts.slice(0, 3) : STARTER_PROMPTS).map((chip) => (
           <button
             key={chip}
             type="button"
@@ -78,10 +123,10 @@ export function AiPromptBar({
             disabled={busy}
             onClick={() => {
               setPrompt(chip)
-              onSubmit(chip)
+              submitPrompt(chip)
             }}
           >
-            {chip}
+            {recentPrompts.length > 0 ? `↺ ${chip}` : chip}
           </button>
         ))}
       </div>

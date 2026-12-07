@@ -5,6 +5,7 @@ import {
   type AiCritiqueSuggestion,
   type AiRequestConfig
 } from '../../shared/aiTypes'
+import type { AstryxPageTemplate } from '../../shared/astryxCatalog'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
 import type { ChangeSetSummary, DevServerLogEntry, SelectedLiveElement, VisualPatchRequest } from '../../shared/liveEditing'
 import {
@@ -33,8 +34,9 @@ import {
   type ChoreographyStep
 } from './canvas/agentChoreography'
 import { AgentCursorLayer } from './canvas/AgentCursorLayer'
-import { AiPromptBar } from './canvas/AiPromptBar'
+import { AiPromptBar, type AiPromptOptions } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
+import { AstryxElementRenderer } from './canvas/AstryxElementRenderer'
 import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
@@ -128,6 +130,7 @@ type CanvasEditorProps = {
   projectId?: string
   projectTitle?: string
   insertComponent?: LibraryComponent | null
+  insertTemplate?: AstryxPageTemplate | null
   colorTokens?: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
@@ -136,6 +139,7 @@ type CanvasEditorProps = {
   animateCursors?: boolean
   openAiPromptSignal?: number
   onComponentInserted?: () => void
+  onTemplateInserted?: () => void
   onTitleChange?: (title: string) => void
   onSaveComponent?: (component: Omit<LibraryComponent, 'id'>) => void
   onOpenSettings?: () => void
@@ -145,6 +149,7 @@ function CanvasEditor({
   projectId,
   projectTitle,
   insertComponent,
+  insertTemplate,
   colorTokens,
   spacingTokens,
   radiusTokens,
@@ -153,6 +158,7 @@ function CanvasEditor({
   animateCursors = true,
   openAiPromptSignal = 0,
   onComponentInserted,
+  onTemplateInserted,
   onTitleChange,
   onSaveComponent,
   onOpenSettings
@@ -176,6 +182,8 @@ function CanvasEditor({
     return firstFrame ? { type: 'frame', id: firstFrame.id } : null
   })
   const [zoom, setZoom] = useState(0.8)
+  const [showGrid, setShowGrid] = useState(true)
+  const [snapToGrid, setSnapToGrid] = useState(false)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const [spacePressed, setSpacePressed] = useState(false)
@@ -212,12 +220,14 @@ function CanvasEditor({
   const [aiPromptOpen, setAiPromptOpen] = useState(false)
   const [aiGenerating, setAiGenerating] = useState(false)
   const [aiPromptError, setAiPromptError] = useState('')
+  const [recentPrompts, setRecentPrompts] = useState<string[]>([])
   const [activeCursors, setActiveCursors] = useState<ActiveAgentCursor[]>([])
   const [hiddenDuringChoreography, setHiddenDuringChoreography] = useState<Set<string>>(() => new Set())
   const [critique, setCritique] = useState<AiCritiqueResult | null>(null)
   const [critiqueBusy, setCritiqueBusy] = useState(false)
   const [critiqueError, setCritiqueError] = useState('')
   const choreographyTimersRef = useRef<number[]>([])
+  const clipboardRef = useRef<CanvasElement | null>(null)
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const document = history.present
@@ -592,7 +602,22 @@ function CanvasEditor({
     updateActivePage((page) => ({ ...page, elements: reordered }))
   }
 
-  // Keyboard shortcuts: Undo/Redo, Duplicate, Nudge, Delete, Space-pan, Zoom reset.
+  function zoomToFit() {
+    const targetFrame = selectedFrame ?? frames[0]
+    const vp = viewportRef.current
+    if (!targetFrame || !vp || vp.clientWidth <= 0 || vp.clientHeight <= 0) {
+      setZoom(0.8)
+      return
+    }
+    const padX = 120
+    const padY = 160
+    const scaleX = (vp.clientWidth - padX) / targetFrame.width
+    const scaleY = (vp.clientHeight - padY) / targetFrame.height
+    const fitted = Math.min(1.5, Math.max(0.3, Math.round(Math.min(scaleX, scaleY) * 10) / 10))
+    setZoom(fitted)
+  }
+
+  // Keyboard shortcuts: Undo/Redo, Copy/Paste, Duplicate, Nudge, Layer Order, Delete, Space-pan, Zoom.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target
@@ -611,6 +636,28 @@ function CanvasEditor({
         redo()
         return
       }
+      if (mod && event.key.toLowerCase() === 'c' && selectedElement) {
+        event.preventDefault()
+        clipboardRef.current = { ...selectedElement }
+        return
+      }
+      if (mod && event.key.toLowerCase() === 'v' && clipboardRef.current) {
+        event.preventDefault()
+        const frame = selectedFrame ?? frames[0]
+        if (!frame) return
+        const pasted: CanvasElement = {
+          ...clipboardRef.current,
+          id: createId(clipboardRef.current.type),
+          frameId: frame.id,
+          name: `${clipboardRef.current.name} copy`,
+          x: clipboardRef.current.x + 24,
+          y: clipboardRef.current.y + 24
+        }
+        clipboardRef.current = pasted
+        updateActivePage((page) => ({ ...page, elements: [...page.elements, pasted] }))
+        select({ type: 'element', id: pasted.id })
+        return
+      }
       if (mod && event.key.toLowerCase() === 'd') {
         event.preventDefault()
         duplicateSelection()
@@ -625,6 +672,21 @@ function CanvasEditor({
       if (mod && event.key === '0') {
         event.preventDefault()
         setZoom(1)
+        return
+      }
+      if (event.shiftKey && event.key === '!') {
+        event.preventDefault()
+        zoomToFit()
+        return
+      }
+      if (event.key === '[' && selectedElement) {
+        event.preventDefault()
+        moveElementOrder(selectedElement.id, 'down')
+        return
+      }
+      if (event.key === ']' && selectedElement) {
+        event.preventDefault()
+        moveElementOrder(selectedElement.id, 'up')
         return
       }
       if (event.code === 'Space' && !event.repeat) {
@@ -722,8 +784,9 @@ function CanvasEditor({
     const dy = (event.clientY - drag.pointerY) / zoom
 
     if (drag.mode === 'move') {
-      const rawX = Math.max(0, Math.round(drag.originX + dx))
-      const rawY = Math.max(0, Math.round(drag.originY + dy))
+      const snapVal = (v: number) => snapToGrid ? Math.round(v / 8) * 8 : Math.round(v)
+      const rawX = Math.max(0, snapVal(drag.originX + dx))
+      const rawY = Math.max(0, snapVal(drag.originY + dy))
       if (drag.type === 'frame') {
         updateActivePage((page) => ({
           ...page,
@@ -1008,7 +1071,51 @@ function CanvasEditor({
     choreographyTimersRef.current.push(cleanupTimer)
   }
 
-  async function handleGenerateCanvas(prompt: string) {
+  useEffect(() => {
+    if (!insertTemplate) return
+    const x = Math.max(80, ...frames.map((frame) => frame.x + frame.width + 120))
+    const frameId = createId('frame')
+    const newFrame: CanvasFrame = {
+      id: frameId,
+      name: insertTemplate.name,
+      x,
+      y: 120,
+      width: insertTemplate.width,
+      height: insertTemplate.height,
+      background: insertTemplate.background
+    }
+    const newElements: CanvasElement[] = insertTemplate.elements.map((el) => ({
+      id: createId(el.type),
+      frameId,
+      type: el.type,
+      name: el.name,
+      x: el.x,
+      y: el.y,
+      width: el.width,
+      height: el.height,
+      text: el.text,
+      color: el.color,
+      background: el.background,
+      fontSize: el.fontSize,
+      fontWeight: el.fontWeight,
+      borderRadius: el.borderRadius,
+      astryxComponent: el.astryxComponent,
+      astryxVariant: el.astryxVariant,
+      opacity: 1,
+      visible: true,
+      locked: false
+    }))
+    updateActivePage((page) => ({
+      ...page,
+      frames: [...page.frames, newFrame],
+      elements: [...page.elements, ...newElements]
+    }))
+    select({ type: 'frame', id: frameId })
+    onTemplateInserted?.()
+    playChoreography(buildCanvasChoreography(newFrame, newElements), newElements.map((e) => e.id))
+  }, [insertTemplate])
+
+  async function handleGenerateCanvas(prompt: string, options: AiPromptOptions = { mode: 'new-frame', useAstryx: true }) {
     const aiBridge = window.frontwork?.ai
     if (!aiBridge) {
       setAiPromptError('AI canvas generation requires the Frontwork desktop app.')
@@ -1016,13 +1123,62 @@ function CanvasEditor({
     }
     setAiGenerating(true)
     setAiPromptError('')
+    setRecentPrompts((current) => [prompt, ...current.filter((p) => p !== prompt)].slice(0, 6))
     try {
-      const result = await aiBridge.generateCanvas(resolvedAiConfig, prompt)
+      const targetFrame = options.mode === 'refine-frame' ? (selectedFrame ?? frames[0]) : undefined
+      const existingFrame = targetFrame
+        ? { frame: targetFrame, elements: elements.filter((el) => el.frameId === targetFrame.id) }
+        : undefined
+      const result = await aiBridge.generateCanvas(resolvedAiConfig, prompt, {
+        useAstryx: options.useAstryx,
+        existingFrame
+      })
       if (!result.ok) {
         setAiPromptError(result.error)
         return
       }
       const plan = result.data
+
+      if (targetFrame) {
+        const refinedFrame: CanvasFrame = {
+          ...targetFrame,
+          name: plan.frameName || targetFrame.name,
+          width: plan.width,
+          height: plan.height,
+          background: plan.background
+        }
+        const refinedElements: CanvasElement[] = plan.elements.map((el) => ({
+          id: createId(el.type),
+          frameId: targetFrame.id,
+          type: el.type,
+          name: el.name,
+          x: el.x,
+          y: el.y,
+          width: el.width,
+          height: el.height,
+          text: el.text,
+          color: el.color,
+          background: el.background,
+          fontSize: el.fontSize,
+          fontWeight: el.fontWeight,
+          borderRadius: el.borderRadius,
+          astryxComponent: el.astryxComponent,
+          astryxVariant: el.astryxVariant,
+          opacity: 1,
+          visible: true,
+          locked: false
+        }))
+        updateActivePage((page) => ({
+          ...page,
+          frames: page.frames.map((f) => f.id === targetFrame.id ? refinedFrame : f),
+          elements: [...page.elements.filter((el) => el.frameId !== targetFrame.id), ...refinedElements]
+        }))
+        select({ type: 'frame', id: targetFrame.id })
+        setAiPromptOpen(false)
+        playChoreography(buildCanvasChoreography(refinedFrame, refinedElements), refinedElements.map((e) => e.id))
+        return
+      }
+
       const x = Math.max(80, ...frames.map((frame) => frame.x + frame.width + 120))
       const frameId = createId('frame')
       const newFrame: CanvasFrame = {
@@ -1052,6 +1208,8 @@ function CanvasEditor({
         fontSize: el.fontSize,
         fontWeight: el.fontWeight,
         borderRadius: el.borderRadius,
+        astryxComponent: el.astryxComponent,
+        astryxVariant: el.astryxVariant,
         opacity: 1,
         visible: true,
         locked: false
@@ -1167,9 +1325,27 @@ function CanvasEditor({
 
         <div className="canvas-toolbar-right">
           <button
+            type="button"
+            className="canvas-action-button"
+            aria-pressed={showGrid}
+            title="Toggle canvas dot grid"
+            onClick={() => setShowGrid((g) => !g)}
+          >
+            <span aria-hidden="true">∷</span> Grid
+          </button>
+          <button
+            type="button"
+            className="canvas-action-button"
+            aria-pressed={snapToGrid}
+            title="Snap layers to 8px grid"
+            onClick={() => setSnapToGrid((s) => !s)}
+          >
+            <span aria-hidden="true">⊞</span> 8px
+          </button>
+          <button
             className="canvas-action-button"
             aria-label="Export code"
-            title="Export React + Tailwind code"
+            title="Export React + Tailwind or Astryx React code"
             onClick={() => setExportOpen(true)}
           >
             <span aria-hidden="true">⇪</span> Export
@@ -1188,6 +1364,7 @@ function CanvasEditor({
           <button aria-label="Zoom out" onClick={() => setZoom((current) => Math.max(0.3, Math.round((current - 0.1) * 10) / 10))}>−</button>
           <span>{Math.round(zoom * 100)}%</span>
           <button aria-label="Zoom in" onClick={() => setZoom((current) => Math.min(2, Math.round((current + 0.1) * 10) / 10))}>＋</button>
+          <button aria-label="Zoom to fit" title="Zoom to fit (Shift+1)" onClick={zoomToFit}>Fit</button>
         </div>
       </header>
 
@@ -1241,7 +1418,7 @@ function CanvasEditor({
         <div className="canvas-stage-column">
           <div
             ref={viewportRef}
-            className={`canvas-viewport${spacePressed ? ' is-panning' : ''}`}
+            className={`canvas-viewport${spacePressed ? ' is-panning' : ''}${showGrid ? '' : ' is-grid-hidden'}`}
           onWheel={handleWheelZoom}
           onPointerDown={startViewportPan}
           onPointerMove={drag?.mode === 'pan' ? handlePointerMove : undefined}
@@ -1357,6 +1534,17 @@ function CanvasEditor({
                             ? ` hover-effect-${element.hoverEffect}`
                             : ''
 
+                          if (element.astryxComponent) {
+                            return (
+                              <div
+                                className={`preview-layer preview-astryx${hoverClass}`}
+                                key={element.id}
+                                style={{ ...layerStyle, backgroundColor: 'transparent', boxShadow: undefined }}
+                              >
+                                <AstryxElementRenderer element={element} interactive onClick={handlePrototypeClick} />
+                              </div>
+                            )
+                          }
                           if (element.type === 'button') {
                             return <button type="button" className={`preview-layer preview-button${hoverClass}`} key={element.id} style={layerStyle} onClick={handlePrototypeClick}>{element.text}</button>
                           }
@@ -1542,8 +1730,8 @@ function CanvasEditor({
                                 fontWeight: element.fontWeight,
                                 textAlign: element.textAlign,
                                 borderRadius: resolvedRadius,
-                                boxShadow: getShadowCss(element.shadow),
-                                backgroundColor: resolvedFill
+                                boxShadow: element.astryxComponent ? undefined : getShadowCss(element.shadow),
+                                backgroundColor: element.astryxComponent ? 'transparent' : resolvedFill
                               }}
                               role="button"
                               tabIndex={0}
@@ -1553,7 +1741,9 @@ function CanvasEditor({
                                 if (event.key === 'Enter' || event.key === ' ') select({ type: 'element', id: element.id })
                               }}
                             >
-                              {element.type === 'image' ? (
+                              {element.astryxComponent ? (
+                                <AstryxElementRenderer element={element} />
+                              ) : element.type === 'image' ? (
                                 element.imageUrl ? (
                                   <img
                                     className="canvas-image-content"
@@ -1652,7 +1842,9 @@ function CanvasEditor({
                 busy={aiGenerating}
                 error={aiPromptError}
                 providerLabel={providerLabel}
-                onSubmit={(prompt) => void handleGenerateCanvas(prompt)}
+                activeFrameName={selectedFrame?.name}
+                recentPrompts={recentPrompts}
+                onSubmit={(prompt, options) => void handleGenerateCanvas(prompt, options)}
                 onClose={() => setAiPromptOpen(false)}
                 onOpenSettings={onOpenSettings}
               />

@@ -141,12 +141,23 @@ export async function testAiConnection(
   }
 }
 
+const VALID_ASTRYX_COMPONENTS = new Set(['Button', 'Badge', 'Banner', 'Card', 'TextInput', 'Switch', 'Avatar', 'Text'])
+
 export async function generateCanvasWithAi(
   config: AiRequestConfig,
   apiKey: string,
   prompt: string,
-  fetchImpl: FetchLike = fetch
+  fetchImpl: FetchLike = fetch,
+  options?: { useAstryx?: boolean; existingFrame?: AiFrameSnapshot }
 ): Promise<AiResult<AiCanvasPlan>> {
+  const astryxInstruction = options?.useAstryx
+    ? `\nWhen appropriate, tag elements with "astryxComponent": "Button" | "Badge" | "Banner" | "Card" | "TextInput" | "Switch" | "Avatar" | "Text" and optional "astryxVariant": "primary" | "secondary" | "neutral" so they render as real Meta Astryx components.`
+    : ''
+
+  const refineInstruction = options?.existingFrame
+    ? `\nYou are REFINING an existing frame. Preserve its overall intent and return the complete updated list of elements for this frame (improving layout, copy, spacing, or adding requested elements).`
+    : ''
+
   const systemPrompt = `You are a senior UI/UX designer inside Frontwork.
 Return ONLY valid JSON matching this schema:
 {
@@ -167,14 +178,20 @@ Return ONLY valid JSON matching this schema:
       "background": "#6f5be8" or "transparent",
       "fontSize": 24,
       "fontWeight": "400" | "500" | "600" | "700",
-      "borderRadius": 8
+      "borderRadius": 8,
+      "astryxComponent": "Button" (optional),
+      "astryxVariant": "primary" (optional)
     }
   ]
 }
-Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-order layers cleanly. Create 5 to 12 well-spaced, visually polished elements that fit inside the frame bounds without overlapping text.`
+Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-order layers cleanly. Create 5 to 12 well-spaced, visually polished elements that fit inside the frame bounds without overlapping text.${astryxInstruction}${refineInstruction}`
+
+  const userPrompt = options?.existingFrame
+    ? `Existing frame JSON:\n${JSON.stringify(options.existingFrame)}\n\nRefinement request: ${prompt}`
+    : `Design request: ${prompt}`
 
   try {
-    const raw = await callProvider(config, apiKey, systemPrompt, `Design request: ${prompt}`, fetchImpl)
+    const raw = await callProvider(config, apiKey, systemPrompt, userPrompt, fetchImpl)
     const parsed = extractJsonObject(raw) as Record<string, unknown>
     const rawElements = Array.isArray(parsed.elements) ? parsed.elements : []
     const elements: AiGeneratedElement[] = rawElements
@@ -185,6 +202,12 @@ Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-
         const weight = item.fontWeight === '400' || item.fontWeight === '500' || item.fontWeight === '600' || item.fontWeight === '700'
           ? item.fontWeight
           : (type === 'button' ? '600' : '400')
+        const astryxComponent = typeof item.astryxComponent === 'string' && VALID_ASTRYX_COMPONENTS.has(item.astryxComponent)
+          ? item.astryxComponent
+          : undefined
+        const astryxVariant = typeof item.astryxVariant === 'string' && item.astryxVariant.trim()
+          ? item.astryxVariant.trim()
+          : undefined
         return {
           type,
           name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : `${type} ${idx + 1}`,
@@ -197,7 +220,9 @@ Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-
           background: type === 'text' ? 'transparent' : sanitizeHex(item.background, type === 'button' ? '#6f5be8' : '#f3f1fa'),
           fontSize: clampNum(item.fontSize, type === 'button' ? 13 : 16, 10, 72),
           fontWeight: weight,
-          borderRadius: clampNum(item.borderRadius, type === 'button' ? 8 : 10, 0, 9999)
+          borderRadius: clampNum(item.borderRadius, type === 'button' ? 8 : 10, 0, 9999),
+          ...(astryxComponent ? { astryxComponent } : {}),
+          ...(astryxVariant ? { astryxVariant } : {})
         }
       })
 
@@ -208,10 +233,12 @@ Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-
     return {
       ok: true,
       data: {
-        frameName: typeof parsed.frameName === 'string' && parsed.frameName.trim() ? parsed.frameName.trim() : 'AI Design',
-        width: clampNum(parsed.width, 760, 320, 1440),
-        height: clampNum(parsed.height, 560, 320, 1200),
-        background: sanitizeHex(parsed.background, '#ffffff'),
+        frameName: typeof parsed.frameName === 'string' && parsed.frameName.trim()
+          ? parsed.frameName.trim()
+          : (options?.existingFrame?.frame.name ?? 'AI Design'),
+        width: clampNum(parsed.width, options?.existingFrame?.frame.width ?? 760, 320, 1440),
+        height: clampNum(parsed.height, options?.existingFrame?.frame.height ?? 560, 320, 1200),
+        background: sanitizeHex(parsed.background, options?.existingFrame?.frame.background ?? '#ffffff'),
         elements
       }
     }

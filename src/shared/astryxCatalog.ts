@@ -354,3 +354,109 @@ export const ASTRYX_COMPONENT_KIT: AstryxCatalogItem[] = [
     fontWeight: '700'
   }
 ]
+
+export type AstryxPageTemplateElement = {
+  type: 'text' | 'rectangle' | 'button'
+  name: string
+  x: number
+  y: number
+  width: number
+  height: number
+  text: string
+  color: string
+  background: string
+  fontSize?: number
+  fontWeight?: '400' | '500' | '600' | '700'
+  borderRadius?: number
+  astryxComponent?: string
+  astryxVariant?: string
+}
+
+export type AstryxPageTemplate = {
+  id: string
+  name: string
+  category: string
+  description: string
+  width: number
+  height: number
+  background: string
+  elements: AstryxPageTemplateElement[]
+}
+
+export const ASTRYX_PAGE_TEMPLATES: AstryxPageTemplate[] = [
+  {
+    id: 'astryx-tpl-dashboard',
+    name: 'SaaS Dashboard',
+    category: 'App Page',
+    description: 'Top header, status badge, 3 KPI metric cards, and primary action CTA powered by Astryx.',
+    width: 820,
+    height: 540,
+    background: '#ffffff',
+    elements: [
+      { type: 'text', name: 'Page Heading', x: 36, y: 32, width: 320, height: 38, text: 'Workspace Overview', color: '#18181b', background: 'transparent', fontSize: 24, fontWeight: '700', astryxComponent: 'Text' },
+      { type: 'button', name: 'Status Badge', x: 36, y: 74, width: 120, height: 28, text: 'Live · Synced', color: '#3f3f46', background: '#f4f4f5', fontSize: 11, fontWeight: '600', borderRadius: 999, astryxComponent: 'Badge', astryxVariant: 'neutral' },
+      { type: 'button', name: 'New Report CTA', x: 628, y: 36, width: 156, height: 38, text: 'New Report', color: '#ffffff', background: '#18181b', fontSize: 13, fontWeight: '600', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'primary' },
+      { type: 'rectangle', name: 'KPI Card 1', x: 36, y: 128, width: 236, height: 132, text: 'Active Users — 14,820 (+18%)', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'rectangle', name: 'KPI Card 2', x: 292, y: 128, width: 236, height: 132, text: 'Conversion — 4.9% (+0.6%)', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'rectangle', name: 'KPI Card 3', x: 548, y: 128, width: 236, height: 132, text: 'MRR — $42,900 (+12%)', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'button', name: 'Insight Banner', x: 36, y: 284, width: 748, height: 56, text: 'All design tokens synced with @astryxdesign/core', color: '#1e3a8a', background: '#eff6ff', fontSize: 12, fontWeight: '500', borderRadius: 10, astryxComponent: 'Banner' },
+      { type: 'rectangle', name: 'Activity Surface', x: 36, y: 360, width: 748, height: 144, text: 'Recent deployments & team reviews', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' }
+    ]
+  },
+  {
+    id: 'astryx-tpl-settings',
+    name: 'Settings & Preferences',
+    category: 'Form Page',
+    description: 'Structured account settings with Astryx TextInput, Switch, Banner, and Save/Cancel actions.',
+    width: 720,
+    height: 520,
+    background: '#ffffff',
+    elements: [
+      { type: 'text', name: 'Settings Title', x: 40, y: 36, width: 300, height: 38, text: 'Workspace Settings', color: '#18181b', background: 'transparent', fontSize: 24, fontWeight: '700', astryxComponent: 'Text' },
+      { type: 'button', name: 'Profile Avatar', x: 620, y: 34, width: 48, height: 48, text: 'LG', color: '#ffffff', background: '#6f5be8', borderRadius: 999, astryxComponent: 'Avatar' },
+      { type: 'button', name: 'Email Input', x: 40, y: 104, width: 340, height: 44, text: 'team@frontwork.dev', color: '#71717a', background: '#ffffff', borderRadius: 8, astryxComponent: 'TextInput' },
+      { type: 'button', name: 'Workspace Input', x: 40, y: 168, width: 340, height: 44, text: 'Frontwork Studio', color: '#71717a', background: '#ffffff', borderRadius: 8, astryxComponent: 'TextInput' },
+      { type: 'button', name: 'Auto-Save Switch', x: 40, y: 236, width: 240, height: 36, text: 'Enable local autosave', color: '#18181b', background: 'transparent', astryxComponent: 'Switch' },
+      { type: 'button', name: 'Security Banner', x: 40, y: 298, width: 632, height: 56, text: 'API keys stay encrypted in your OS keychain', color: '#1e3a8a', background: '#eff6ff', borderRadius: 10, astryxComponent: 'Banner' },
+      { type: 'button', name: 'Save Changes', x: 40, y: 384, width: 148, height: 38, text: 'Save changes', color: '#ffffff', background: '#18181b', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'primary' },
+      { type: 'button', name: 'Cancel Action', x: 204, y: 384, width: 112, height: 38, text: 'Cancel', color: '#18181b', background: '#f4f4f5', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'secondary' }
+    ]
+  },
+  {
+    id: 'astryx-tpl-pricing',
+    name: '3-Tier Pricing',
+    category: 'Marketing',
+    description: 'Centered pricing header with 3 Astryx Cards, Popular Badge, and plan CTA buttons.',
+    width: 840,
+    height: 540,
+    background: '#ffffff',
+    elements: [
+      { type: 'text', name: 'Pricing Title', x: 240, y: 32, width: 360, height: 40, text: 'Simple, transparent pricing', color: '#18181b', background: 'transparent', fontSize: 26, fontWeight: '700', astryxComponent: 'Text' },
+      { type: 'button', name: 'Popular Badge', x: 360, y: 84, width: 120, height: 28, text: 'Most Popular', color: '#3f3f46', background: '#f4f4f5', borderRadius: 999, astryxComponent: 'Badge' },
+      { type: 'rectangle', name: 'Starter Card', x: 36, y: 132, width: 244, height: 280, text: 'Starter — $0/mo · Local-first canvas & UI kit', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'rectangle', name: 'Pro Card', x: 298, y: 132, width: 244, height: 280, text: 'Studio Pro — $19/mo · Multi-agent AI & Astryx', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'rectangle', name: 'Team Card', x: 560, y: 132, width: 244, height: 280, text: 'Enterprise — Custom · SSO & shared libraries', color: '#18181b', background: '#fafafa', borderRadius: 12, astryxComponent: 'Card' },
+      { type: 'button', name: 'Starter CTA', x: 84, y: 432, width: 148, height: 38, text: 'Get Starter', color: '#18181b', background: '#f4f4f5', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'secondary' },
+      { type: 'button', name: 'Pro CTA', x: 346, y: 432, width: 148, height: 38, text: 'Upgrade to Pro', color: '#ffffff', background: '#18181b', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'primary' },
+      { type: 'button', name: 'Team CTA', x: 608, y: 432, width: 148, height: 38, text: 'Contact Sales', color: '#18181b', background: '#f4f4f5', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'secondary' }
+    ]
+  },
+  {
+    id: 'astryx-tpl-auth',
+    name: 'Auth Sign-In',
+    category: 'Authentication',
+    description: 'Clean centered sign-in card with Avatar mark, email/password TextInputs, and primary CTA.',
+    width: 520,
+    height: 480,
+    background: '#f4f4f5',
+    elements: [
+      { type: 'rectangle', name: 'Auth Card', x: 60, y: 40, width: 400, height: 396, text: '', color: '#18181b', background: '#ffffff', borderRadius: 14, astryxComponent: 'Card' },
+      { type: 'button', name: 'Brand Avatar', x: 236, y: 68, width: 48, height: 48, text: 'FW', color: '#ffffff', background: '#6f5be8', borderRadius: 999, astryxComponent: 'Avatar' },
+      { type: 'text', name: 'Sign In Heading', x: 140, y: 132, width: 240, height: 36, text: 'Sign in to Frontwork', color: '#18181b', background: 'transparent', fontSize: 22, fontWeight: '700', astryxComponent: 'Text' },
+      { type: 'button', name: 'Email Field', x: 100, y: 188, width: 320, height: 44, text: 'you@company.com', color: '#71717a', background: '#ffffff', borderRadius: 8, astryxComponent: 'TextInput' },
+      { type: 'button', name: 'Password Field', x: 100, y: 248, width: 320, height: 44, text: '••••••••••••', color: '#71717a', background: '#ffffff', borderRadius: 8, astryxComponent: 'TextInput' },
+      { type: 'button', name: 'Sign In Button', x: 100, y: 316, width: 320, height: 40, text: 'Continue with Email', color: '#ffffff', background: '#18181b', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'primary' },
+      { type: 'button', name: 'SSO Button', x: 100, y: 368, width: 320, height: 38, text: 'Continue with GitHub', color: '#18181b', background: '#f4f4f5', borderRadius: 8, astryxComponent: 'Button', astryxVariant: 'secondary' }
+    ]
+  }
+]

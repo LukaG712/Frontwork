@@ -8,7 +8,13 @@ import {
   type AiRequestConfig,
   type AiThemeResult
 } from '../../shared/aiTypes'
-import { ASTRYX_CATEGORIES, ASTRYX_COMPONENT_KIT, ASTRYX_THEMES } from '../../shared/astryxCatalog'
+import {
+  ASTRYX_CATEGORIES,
+  ASTRYX_COMPONENT_KIT,
+  ASTRYX_PAGE_TEMPLATES,
+  ASTRYX_THEMES,
+  type AstryxPageTemplate
+} from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
 import type { AstryxThemeId } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
@@ -62,6 +68,7 @@ type LibrariesViewProps = {
   onCreateComponent: (name: string) => void
   onDeleteComponent: (component: LibraryComponent) => void
   onInsertComponent: (component: LibraryComponent) => void
+  onInsertTemplate?: (template: AstryxPageTemplate) => void
   onCreateToken: (name: string, value: string) => void
   onUpdateToken?: (id: string, value: string) => void
   onImportW3cTokens?: (tokens: ImportedTokenSet) => void
@@ -82,6 +89,7 @@ export function LibrariesView({
   onCreateComponent,
   onDeleteComponent,
   onInsertComponent,
+  onInsertTemplate,
   onCreateToken,
   onUpdateToken,
   onImportW3cTokens,
@@ -305,6 +313,30 @@ export function LibrariesView({
             )
           })}
         </div>
+
+        {onInsertTemplate && (
+          <div style={{ marginTop: 22 }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>Astryx Page Templates</h3>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>Drop a complete multi-component screen onto the canvas with live Astryx components and animated agents.</p>
+            <div className="astryx-template-grid">
+              {ASTRYX_PAGE_TEMPLATES.map((template) => (
+                <article className="astryx-template-card" key={template.id}>
+                  <span className="astryx-template-meta">{template.category} · {template.elements.length} layers</span>
+                  <strong>{template.name}</strong>
+                  <p>{template.description}</p>
+                  <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+                    <Button
+                      label="Insert template ↗"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onInsertTemplate(template)}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="category-pill-bar" role="toolbar" aria-label="Astryx component categories" style={{ marginTop: 18 }}>
           {['All', ...ASTRYX_CATEGORIES].map((category) => (

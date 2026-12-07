@@ -55,6 +55,13 @@ export type AiGeneratedElement = {
   fontSize?: number
   fontWeight?: FontWeight
   borderRadius?: number
+  astryxComponent?: string
+  astryxVariant?: string
+}
+
+export type AiCanvasGenerateOptions = {
+  useAstryx?: boolean
+  existingFrame?: AiFrameSnapshot
 }
 
 export type AiCanvasPlan = {

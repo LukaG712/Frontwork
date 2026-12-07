@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Theme } from '@astryxdesign/core/theme'
 import { AI_PROVIDER_PRESETS, type AiProviderId, type AiRequestConfig, type AiThemeResult } from '../../shared/aiTypes'
-import { ASTRYX_COMPONENT_KIT, ASTRYX_THEMES } from '../../shared/astryxCatalog'
+import { ASTRYX_COMPONENT_KIT, ASTRYX_PAGE_TEMPLATES, ASTRYX_THEMES, type AstryxPageTemplate } from '../../shared/astryxCatalog'
 import type { AstryxThemeId } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
@@ -48,6 +48,7 @@ function App() {
   const [settings, setSettings] = useState(loadWorkspaceSettings)
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [pendingComponent, setPendingComponent] = useState<LibraryComponent | null>(null)
+  const [pendingTemplate, setPendingTemplate] = useState<AstryxPageTemplate | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [openAiPromptSignal, setOpenAiPromptSignal] = useState(0)
@@ -249,6 +250,11 @@ function App() {
     setActiveView('Canvas')
   }
 
+  function insertTemplate(template: AstryxPageTemplate) {
+    setPendingTemplate(template)
+    setActiveView('Canvas')
+  }
+
   const commands: CommandItem[] = useMemo(() => [
     {
       id: 'ai-generate',
@@ -325,6 +331,13 @@ function App() {
       keywords: 'appearance dark light mode',
       onRun: () => setSettings((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
     },
+    ...ASTRYX_PAGE_TEMPLATES.map((tpl) => ({
+      id: `astryx-tpl-${tpl.id}`,
+      label: `Insert Template: ${tpl.name}`,
+      group: `Astryx Template · ${tpl.category}`,
+      keywords: `template page screen astryx ${tpl.name} ${tpl.category}`,
+      onRun: () => insertTemplate(tpl)
+    })),
     ...ASTRYX_THEMES.map((t) => ({
       id: `astryx-theme-${t.id}`,
       label: `Astryx Theme: ${t.name}`,
@@ -443,7 +456,7 @@ function App() {
 
             <div className="topbar-actions">
               <Badge label={`Astryx · ${activeAstryxMeta.name}`} variant="neutral" />
-              <span className="release-badge">v0.7 STUDIO</span>
+              <span className="release-badge">v0.8 STUDIO</span>
               <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
             </div>
           </header>
@@ -455,6 +468,7 @@ function App() {
               projectId={activeProject?.id}
               projectTitle={activeProject?.name}
               insertComponent={pendingComponent}
+              insertTemplate={pendingTemplate}
               colorTokens={tokens}
               spacingTokens={spacingTokens}
               radiusTokens={radiusTokens}
@@ -463,6 +477,7 @@ function App() {
               animateCursors={animateCursors}
               openAiPromptSignal={openAiPromptSignal}
               onComponentInserted={() => setPendingComponent(null)}
+              onTemplateInserted={() => setPendingTemplate(null)}
               onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
               onSaveComponent={saveComponent}
               onOpenSettings={() => setActiveView('Settings')}
@@ -486,6 +501,7 @@ function App() {
               onCreateComponent={createComponent}
               onDeleteComponent={(component) => updateComponents(components.filter((item) => item.id !== component.id))}
               onInsertComponent={insertComponent}
+              onInsertTemplate={insertTemplate}
               onCreateToken={createToken}
               onUpdateToken={updateTokenValue}
               onImportW3cTokens={importW3cTokens}
