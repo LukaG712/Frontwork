@@ -214,12 +214,19 @@ function createWindow() {
     title: 'Frontwork',
     backgroundColor: '#f7f7f9',
     webPreferences: {
-      preload: join(currentDirectory, '../preload/index.mjs'),
+      preload: join(currentDirectory, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       webviewTag: true
     }
+  })
+
+  window.webContents.on('preload-error', (_event, preloadPath, error) => {
+    console.error(`[Frontwork] Preload error (${preloadPath}):`, error)
+  })
+  window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    console.error(`[Frontwork] Failed to load ${validatedURL}: ${errorCode} ${errorDescription}`)
   })
 
   // Strictly confine embedded <webview> previews to loopback origins and our minimal previewPreload.
@@ -231,7 +238,7 @@ function createWindow() {
     webPreferences.nodeIntegration = false
     webPreferences.contextIsolation = true
     webPreferences.sandbox = true
-    webPreferences.preload = join(currentDirectory, '../preload/previewPreload.mjs')
+    webPreferences.preload = join(currentDirectory, '../preload/previewPreload.cjs')
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {

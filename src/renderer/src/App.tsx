@@ -215,7 +215,7 @@ function App() {
             <span className="status-dot" />
             <span>Local-first workspace</span>
           </div>
-          <div className="platform-label">Desktop · {window.frontwork.platform}</div>
+          <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
         </div>
       </aside>
 
