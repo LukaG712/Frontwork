@@ -2,9 +2,21 @@
   "version": "1.0.0",
   "kits": [
     {
+      "id": "boardkit-pro",
+      "name": "BoardKit Pro \u2014 Dashboard & Agentic System",
+      "description": "Our flagship 92-component React & Tailwind dashboard design system inspired by BoardUI: Foundations, 49 Base components, 19 Agentic & Dashboard Blocks, 19 Data Charts, and 16 semantic tokens.",
+      "author": "Frontwork",
+      "version": "1.0.0",
+      "category": "Dashboard & Agentic",
+      "accent": "#2563eb",
+      "componentCount": 93,
+      "tokenCount": 16,
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/boardkit-pro.frontwork-kit.json"
+    },
+    {
       "id": "obsidian-saas",
       "name": "Obsidian SaaS Pro",
-      "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity — command bars, KPI cards, status pills, and CTAs.",
+      "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity \u2014 command bars, KPI cards, status pills, and CTAs.",
       "author": "Frontwork",
       "version": "1.0.0",
       "category": "SaaS",

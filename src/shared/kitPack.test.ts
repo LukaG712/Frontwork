@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildKitPackFromLibrary, normalizeKitPack } from './kitPack'
 
@@ -38,5 +40,20 @@ describe('kitPack', () => {
     expect(parsed.name).toBe('My Custom Kit')
     expect(parsed.components[0].name).toBe('Card')
     expect(parsed.tokens[0].value).toBe('#111114')
+  })
+
+  it('validates every published kit pack in kits/', () => {
+    const kitsDir = join(process.cwd(), 'kits')
+    const files = readdirSync(kitsDir).filter((f) => f.endsWith('.frontwork-kit.json'))
+    expect(files).toContain('boardkit-pro.frontwork-kit.json')
+    for (const file of files) {
+      const raw = JSON.parse(readFileSync(join(kitsDir, file), 'utf-8'))
+      const pack = normalizeKitPack(raw)
+      expect(pack.components.length).toBeGreaterThan(0)
+      if (file === 'boardkit-pro.frontwork-kit.json') {
+        expect(pack.components.length).toBeGreaterThanOrEqual(90)
+        expect(pack.tokens.length).toBeGreaterThanOrEqual(16)
+      }
+    }
   })
 })
