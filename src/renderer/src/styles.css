@@ -1294,3 +1294,92 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   background: #2c2b36;
   color: #a6a4b5;
 }
+
+
+/* ============================================================================
+   Frontwork v0.7.0 — Meta Astryx Design System Integration
+   ============================================================================ */
+
+.astryx-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.astryx-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #e9e7f0;
+  border-radius: 12px;
+  background: #ffffff;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.astryx-theme-card:hover {
+  border-color: #cfc6fa;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(42, 34, 88, 0.08);
+}
+.astryx-theme-card.is-active {
+  border-color: #6f5be8;
+  box-shadow: 0 0 0 2px rgba(111, 91, 232, 0.16);
+}
+.astryx-theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 26px;
+  overflow: hidden;
+  border-radius: 7px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.astryx-theme-copy {
+  display: grid;
+  gap: 4px;
+}
+.astryx-theme-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.astryx-theme-copy strong {
+  font-size: 13px;
+  color: var(--text);
+}
+.astryx-theme-copy p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.astryx-theme-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.astryx-live-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #eceaf3;
+  border-radius: 10px;
+  background: #faf9fd;
+}
+
+:root[data-theme='dark'] .astryx-theme-card {
+  border-color: #343340;
+  background: #22212b;
+}
+:root[data-theme='dark'] .astryx-theme-card.is-active {
+  border-color: #8b7af4;
+  box-shadow: 0 0 0 2px rgba(139, 122, 244, 0.22);
+}
+:root[data-theme='dark'] .astryx-live-preview-strip {
+  border-color: #343340;
+  background: #1d1c26;
+}

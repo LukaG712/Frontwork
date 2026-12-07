@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Theme } from '@astryxdesign/core/theme'
 import { AI_PROVIDER_PRESETS, type AiProviderId, type AiRequestConfig, type AiThemeResult } from '../../shared/aiTypes'
+import { ASTRYX_COMPONENT_KIT, ASTRYX_THEMES } from '../../shared/astryxCatalog'
+import type { AstryxThemeId } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
+import { getAstryxTheme } from './astryxThemes'
 import CanvasEditor from './CanvasEditor'
 import { CommandPalette, type CommandItem } from './components/CommandPalette'
 import { LibrariesView, ProjectsView, SettingsView } from './WorkspaceViews'
@@ -48,6 +53,8 @@ function App() {
   const [openAiPromptSignal, setOpenAiPromptSignal] = useState(0)
 
   const activeProject = projects.find((project) => project.id === activeProjectId)
+  const activeAstryxTheme: AstryxThemeId = settings.astryxTheme ?? 'neutral'
+  const activeAstryxMeta = ASTRYX_THEMES.find((t) => t.id === activeAstryxTheme) ?? ASTRYX_THEMES[0]
 
   const aiConfig: AiRequestConfig = useMemo(() => {
     const provider: AiProviderId = settings.assistant?.provider ?? 'openrouter'
@@ -220,6 +227,23 @@ function App() {
     syncLibrariesToDisk(components, nextColors, spacingTokens, nextRadius)
   }
 
+  function selectAstryxTheme(themeId: AstryxThemeId) {
+    setSettings((current) => ({ ...current, astryxTheme: themeId }))
+  }
+
+  function importAstryxThemeTokens(themeId: AstryxThemeId) {
+    const meta = ASTRYX_THEMES.find((t) => t.id === themeId)
+    if (!meta) return
+    const importedColors: ColorToken[] = [
+      { id: createWorkspaceId('token'), name: `Astryx ${meta.name} · Accent`, value: meta.tokens.accent },
+      { id: createWorkspaceId('token'), name: `Astryx ${meta.name} · Surface`, value: meta.tokens.surface },
+      { id: createWorkspaceId('token'), name: `Astryx ${meta.name} · Canvas`, value: meta.tokens.canvas },
+      { id: createWorkspaceId('token'), name: `Astryx ${meta.name} · Text`, value: meta.tokens.text },
+      { id: createWorkspaceId('token'), name: `Astryx ${meta.name} · Border`, value: meta.tokens.border }
+    ]
+    updateTokens([...importedColors, ...tokens])
+  }
+
   function insertComponent(component: LibraryComponent) {
     setPendingComponent(component)
     setActiveView('Canvas')
@@ -301,6 +325,20 @@ function App() {
       keywords: 'appearance dark light mode',
       onRun: () => setSettings((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
     },
+    ...ASTRYX_THEMES.map((t) => ({
+      id: `astryx-theme-${t.id}`,
+      label: `Astryx Theme: ${t.name}`,
+      group: 'Astryx Theme',
+      keywords: `astryx meta design system theme ${t.name} ${t.id}`,
+      onRun: () => selectAstryxTheme(t.id)
+    })),
+    ...ASTRYX_COMPONENT_KIT.map((item) => ({
+      id: `astryx-${item.id}`,
+      label: `Insert ${item.name}`,
+      group: `Astryx · ${item.category}`,
+      keywords: `astryx meta ${item.astryxComponent} ${item.category}`,
+      onRun: () => insertComponent(item)
+    })),
     ...BUILTIN_UI_LIBRARY.map((item) => ({
       id: `uikit-${item.id}`,
       label: `Insert ${item.name}`,
@@ -308,156 +346,163 @@ function App() {
       keywords: `${item.type} ${item.category} component`,
       onRun: () => insertComponent(item)
     }))
-  ], [sidebarCollapsed, settings.theme, projects, components, tokens, spacingTokens, radiusTokens])
+  ], [sidebarCollapsed, settings.theme, activeAstryxTheme, projects, components, tokens, spacingTokens, radiusTokens])
 
   const workspaceInitial = settings.workspaceName.trim().slice(0, 1).toUpperCase() || 'P'
 
   return (
-    <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
-      <aside className="sidebar">
-        <div className="sidebar-brand-row">
-          <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
-            <span className="brand-mark">f</span>
-            {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
-          </button>
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
-            onClick={() => setSidebarCollapsed((c) => !c)}
-          >
-            {sidebarCollapsed ? '»' : '«'}
-          </button>
-        </div>
-
-        {!sidebarCollapsed && (
-          <div className="workspace-switcher">
-            <span className="workspace-avatar">{workspaceInitial}</span>
-            <span className="workspace-name">{settings.workspaceName || 'Personal workspace'}</span>
-            <span className="switcher-chevron">⌄</span>
-          </div>
-        )}
-
-        {!sidebarCollapsed && <div className="sidebar-label">WORKSPACE</div>}
-        <nav className="navigation" aria-label="Main navigation">
-          {navigation.map(({ label, icon }) => (
-            <button
-              className={`nav-item${activeView === label ? ' active' : ''}`}
-              key={label}
-              title={label}
-              onClick={() => setActiveView(label)}
-              aria-current={activeView === label ? 'page' : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">{icon}</span>
-              {!sidebarCollapsed && <span>{label}</span>}
+    <Theme theme={getAstryxTheme(activeAstryxTheme)} mode={settings.theme}>
+      <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
+        <aside className="sidebar">
+          <div className="sidebar-brand-row">
+            <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
+              <span className="brand-mark">f</span>
+              {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
             </button>
-          ))}
-        </nav>
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+              onClick={() => setSidebarCollapsed((c) => !c)}
+            >
+              {sidebarCollapsed ? '»' : '«'}
+            </button>
+          </div>
 
-        <div className="sidebar-bottom">
-          <button
-            className={`nav-item${activeView === 'Settings' ? ' active' : ''}`}
-            title="Settings"
-            onClick={() => setActiveView('Settings')}
-            aria-current={activeView === 'Settings' ? 'page' : undefined}
-          >
-            <span className="nav-icon" aria-hidden="true">⚙</span>
-            {!sidebarCollapsed && <span>Settings</span>}
-          </button>
           {!sidebarCollapsed && (
-            <>
-              <div className="local-status">
-                <span className="status-dot" />
-                <span>Local-first workspace</span>
-              </div>
-              <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
-            </>
+            <div className="workspace-switcher">
+              <span className="workspace-avatar">{workspaceInitial}</span>
+              <span className="workspace-name">{settings.workspaceName || 'Personal workspace'}</span>
+              <span className="switcher-chevron">⌄</span>
+            </div>
           )}
-        </div>
-      </aside>
 
-      <main className="main-area">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <span>{settings.workspaceName || 'Workspace'}</span>
-            <span className="breadcrumb-divider">/</span>
-            {activeView}
-            {activeProject && activeView === 'Canvas' && (
+          {!sidebarCollapsed && <div className="sidebar-label">WORKSPACE</div>}
+          <nav className="navigation" aria-label="Main navigation">
+            {navigation.map(({ label, icon }) => (
+              <button
+                className={`nav-item${activeView === label ? ' active' : ''}`}
+                key={label}
+                title={label}
+                onClick={() => setActiveView(label)}
+                aria-current={activeView === label ? 'page' : undefined}
+              >
+                <span className="nav-icon" aria-hidden="true">{icon}</span>
+                {!sidebarCollapsed && <span>{label}</span>}
+              </button>
+            ))}
+          </nav>
+
+          <div className="sidebar-bottom">
+            <button
+              className={`nav-item${activeView === 'Settings' ? ' active' : ''}`}
+              title="Settings"
+              onClick={() => setActiveView('Settings')}
+              aria-current={activeView === 'Settings' ? 'page' : undefined}
+            >
+              <span className="nav-icon" aria-hidden="true">⚙</span>
+              {!sidebarCollapsed && <span>Settings</span>}
+            </button>
+            {!sidebarCollapsed && (
               <>
-                <span className="breadcrumb-divider">/</span>
-                {activeProject.name}
+                <div className="local-status">
+                  <span className="status-dot" />
+                  <span>Local-first workspace</span>
+                </div>
+                <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
               </>
             )}
           </div>
+        </aside>
 
-          <button
-            type="button"
-            className="topbar-command-trigger"
-            aria-label="Open command palette"
-            onClick={() => setPaletteOpen(true)}
-          >
-            <span aria-hidden="true">⌕</span>
-            <span>Search commands, UI kit, AI…</span>
-            <kbd className="command-kbd">Ctrl+K</kbd>
-          </button>
+        <main className="main-area">
+          <header className="topbar">
+            <div className="breadcrumb">
+              <span>{settings.workspaceName || 'Workspace'}</span>
+              <span className="breadcrumb-divider">/</span>
+              {activeView}
+              {activeProject && activeView === 'Canvas' && (
+                <>
+                  <span className="breadcrumb-divider">/</span>
+                  {activeProject.name}
+                </>
+              )}
+            </div>
 
-          <div className="topbar-actions">
-            <span className="release-badge">v0.6 STUDIO</span>
-            <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
-          </div>
-        </header>
+            <button
+              type="button"
+              className="topbar-command-trigger"
+              aria-label="Open command palette"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <span aria-hidden="true">⌕</span>
+              <span>Search commands, Astryx, UI kit, AI…</span>
+              <kbd className="command-kbd">Ctrl+K</kbd>
+            </button>
 
-        {activeView === 'Home' ? (
-          <HomeView onNavigate={setActiveView} projects={projects} onOpenProject={openProject} />
-        ) : activeView === 'Canvas' ? (
-          <CanvasEditor
-            projectId={activeProject?.id}
-            projectTitle={activeProject?.name}
-            insertComponent={pendingComponent}
-            colorTokens={tokens}
-            spacingTokens={spacingTokens}
-            radiusTokens={radiusTokens}
-            aiConfig={aiConfig}
-            animateCursors={animateCursors}
-            openAiPromptSignal={openAiPromptSignal}
-            onComponentInserted={() => setPendingComponent(null)}
-            onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
-            onSaveComponent={saveComponent}
-            onOpenSettings={() => setActiveView('Settings')}
-          />
-        ) : activeView === 'Projects' ? (
-          <ProjectsView
-            projects={projects}
-            onCreate={createProject}
-            onOpen={openProject}
-            onRename={renameProject}
-            onDelete={deleteProject}
-          />
-        ) : activeView === 'Libraries' ? (
-          <LibrariesView
-            components={components}
-            tokens={tokens}
-            spacingTokens={spacingTokens}
-            radiusTokens={radiusTokens}
-            aiConfig={aiConfig}
-            onCreateComponent={createComponent}
-            onDeleteComponent={(component) => updateComponents(components.filter((item) => item.id !== component.id))}
-            onInsertComponent={insertComponent}
-            onCreateToken={createToken}
-            onUpdateToken={updateTokenValue}
-            onImportW3cTokens={importW3cTokens}
-            onApplyAiTheme={applyAiTheme}
-            onDeleteToken={(token) => updateTokens(tokens.filter((item) => item.id !== token.id))}
-            onOpenSettings={() => setActiveView('Settings')}
-          />
-        ) : (
-          <SettingsView settings={settings} onChange={setSettings} />
-        )}
-      </main>
+            <div className="topbar-actions">
+              <Badge label={`Astryx · ${activeAstryxMeta.name}`} variant="neutral" />
+              <span className="release-badge">v0.7 STUDIO</span>
+              <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
+            </div>
+          </header>
 
-      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
-    </div>
+          {activeView === 'Home' ? (
+            <HomeView onNavigate={setActiveView} projects={projects} onOpenProject={openProject} />
+          ) : activeView === 'Canvas' ? (
+            <CanvasEditor
+              projectId={activeProject?.id}
+              projectTitle={activeProject?.name}
+              insertComponent={pendingComponent}
+              colorTokens={tokens}
+              spacingTokens={spacingTokens}
+              radiusTokens={radiusTokens}
+              astryxTheme={activeAstryxTheme}
+              aiConfig={aiConfig}
+              animateCursors={animateCursors}
+              openAiPromptSignal={openAiPromptSignal}
+              onComponentInserted={() => setPendingComponent(null)}
+              onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
+              onSaveComponent={saveComponent}
+              onOpenSettings={() => setActiveView('Settings')}
+            />
+          ) : activeView === 'Projects' ? (
+            <ProjectsView
+              projects={projects}
+              onCreate={createProject}
+              onOpen={openProject}
+              onRename={renameProject}
+              onDelete={deleteProject}
+            />
+          ) : activeView === 'Libraries' ? (
+            <LibrariesView
+              components={components}
+              tokens={tokens}
+              spacingTokens={spacingTokens}
+              radiusTokens={radiusTokens}
+              activeAstryxTheme={activeAstryxTheme}
+              aiConfig={aiConfig}
+              onCreateComponent={createComponent}
+              onDeleteComponent={(component) => updateComponents(components.filter((item) => item.id !== component.id))}
+              onInsertComponent={insertComponent}
+              onCreateToken={createToken}
+              onUpdateToken={updateTokenValue}
+              onImportW3cTokens={importW3cTokens}
+              onApplyAiTheme={applyAiTheme}
+              onSelectAstryxTheme={selectAstryxTheme}
+              onImportAstryxThemeTokens={importAstryxThemeTokens}
+              onDeleteToken={(token) => updateTokens(tokens.filter((item) => item.id !== token.id))}
+              onOpenSettings={() => setActiveView('Settings')}
+            />
+          ) : (
+            <SettingsView settings={settings} onChange={setSettings} />
+          )}
+        </main>
+
+        <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+      </div>
+    </Theme>
   )
 }
 

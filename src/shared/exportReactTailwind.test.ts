@@ -120,3 +120,23 @@ describe('React + Tailwind exporter', () => {
     expect(htmlCode).toContain('>Upgrade</button>')
   })
 })
+
+describe('exportFrameToAstryxReact', () => {
+  it('exports Astryx Theme provider and @astryxdesign/core component imports', async () => {
+    const { exportFrameToAstryxReact } = await import('./exportReactTailwind')
+    const code = exportFrameToAstryxReact(
+      { id: 'f1', name: 'Settings Screen', x: 0, y: 0, width: 800, height: 600, background: '#ffffff', layoutMode: 'flex-col', gap: 16, padding: 24 },
+      [
+        { id: 'e1', frameId: 'f1', type: 'button', name: 'Save', x: 0, y: 0, width: 140, height: 36, text: 'Save changes', color: '#ffffff', background: '#18181b', astryxComponent: 'Button', astryxVariant: 'primary' },
+        { id: 'e2', frameId: 'f1', type: 'button', name: 'Status', x: 0, y: 0, width: 100, height: 26, text: 'Active', color: '#18181b', background: '#f4f4f5', astryxComponent: 'Badge', astryxVariant: 'neutral' }
+      ],
+      { astryxTheme: 'matcha' }
+    )
+    expect(code).toContain("import { Theme } from '@astryxdesign/core/theme'")
+    expect(code).toContain("import { matchaTheme } from '@astryxdesign/theme-matcha/built'")
+    expect(code).toContain("import { Button } from '@astryxdesign/core/Button'")
+    expect(code).toContain("import { Badge } from '@astryxdesign/core/Badge'")
+    expect(code).toContain('<Theme theme={matchaTheme}>')
+    expect(code).toContain('<Button label="Save changes" variant="primary" />')
+  })
+})

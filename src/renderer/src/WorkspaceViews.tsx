@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
 import {
   AI_PROVIDER_PRESETS,
   type AiKeyStatus,
@@ -6,7 +8,9 @@ import {
   type AiRequestConfig,
   type AiThemeResult
 } from '../../shared/aiTypes'
+import { ASTRYX_CATEGORIES, ASTRYX_COMPONENT_KIT, ASTRYX_THEMES } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import type { AstryxThemeId } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
 import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
 
@@ -53,6 +57,7 @@ type LibrariesViewProps = {
   tokens: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  activeAstryxTheme?: AstryxThemeId
   aiConfig?: AiRequestConfig
   onCreateComponent: (name: string) => void
   onDeleteComponent: (component: LibraryComponent) => void
@@ -61,6 +66,8 @@ type LibrariesViewProps = {
   onUpdateToken?: (id: string, value: string) => void
   onImportW3cTokens?: (tokens: ImportedTokenSet) => void
   onApplyAiTheme?: (theme: AiThemeResult) => void
+  onSelectAstryxTheme?: (themeId: AstryxThemeId) => void
+  onImportAstryxThemeTokens?: (themeId: AstryxThemeId) => void
   onDeleteToken: (token: ColorToken) => void
   onOpenSettings?: () => void
 }
@@ -70,6 +77,7 @@ export function LibrariesView({
   tokens,
   spacingTokens = [],
   radiusTokens = [],
+  activeAstryxTheme = 'neutral',
   aiConfig,
   onCreateComponent,
   onDeleteComponent,
@@ -78,6 +86,8 @@ export function LibrariesView({
   onUpdateToken,
   onImportW3cTokens,
   onApplyAiTheme,
+  onSelectAstryxTheme,
+  onImportAstryxThemeTokens,
   onDeleteToken,
   onOpenSettings
 }: LibrariesViewProps) {
@@ -86,10 +96,18 @@ export function LibrariesView({
   const [tokenValue, setTokenValue] = useState('#6f5be8')
   const [importStatus, setImportStatus] = useState<string>('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
+  const [selectedAstryxCategory, setSelectedAstryxCategory] = useState<string>('All')
   const [themePrompt, setThemePrompt] = useState('')
   const [themeBusy, setThemeBusy] = useState(false)
   const [themeError, setThemeError] = useState('')
   const [generatedTheme, setGeneratedTheme] = useState<AiThemeResult | null>(null)
+
+  const filteredAstryxKit = useMemo(
+    () => selectedAstryxCategory === 'All'
+      ? ASTRYX_COMPONENT_KIT
+      : ASTRYX_COMPONENT_KIT.filter((item) => item.category === selectedAstryxCategory),
+    [selectedAstryxCategory]
+  )
 
   const filteredUiKit = useMemo(
     () => selectedCategory === 'All'
@@ -229,6 +247,125 @@ export function LibrariesView({
           )}
         </section>
       )}
+
+      <section className="workspace-section astryx-section" aria-labelledby="astryx-heading">
+        <div className="workspace-section-heading">
+          <div>
+            <h2 id="astryx-heading">Astryx Design System (Meta · MIT)</h2>
+            <p>Switch between all 7 official Astryx themes live across Frontwork, import their tokens, or insert @astryxdesign/core components that export cleanly to React 19.</p>
+          </div>
+          <Badge label="@astryxdesign/core" variant="neutral" />
+        </div>
+
+        <div className="astryx-theme-grid" role="list" aria-label="Astryx official themes">
+          {ASTRYX_THEMES.map((theme) => {
+            const isActive = activeAstryxTheme === theme.id
+            return (
+              <article
+                className={`astryx-theme-card${isActive ? ' is-active' : ''}`}
+                key={theme.id}
+                role="listitem"
+              >
+                <div className="astryx-theme-swatches">
+                  <span style={{ backgroundColor: theme.tokens.canvas }} title="Canvas" />
+                  <span style={{ backgroundColor: theme.tokens.surface }} title="Surface" />
+                  <span style={{ backgroundColor: theme.tokens.accent }} title="Accent" />
+                  <span style={{ backgroundColor: theme.tokens.text }} title="Text" />
+                </div>
+                <div className="astryx-theme-copy">
+                  <div className="astryx-theme-title-row">
+                    <strong>{theme.name}</strong>
+                    {isActive && <Badge label="Active" variant="neutral" />}
+                  </div>
+                  <p>{theme.description}</p>
+                </div>
+                <div className="astryx-theme-actions">
+                  {onSelectAstryxTheme && (
+                    <Button
+                      label={isActive ? 'Using theme' : 'Use theme'}
+                      variant={isActive ? 'secondary' : 'primary'}
+                      size="sm"
+                      onClick={() => onSelectAstryxTheme(theme.id)}
+                    />
+                  )}
+                  {onImportAstryxThemeTokens && (
+                    <button
+                      type="button"
+                      className="icon-text-button"
+                      onClick={() => {
+                        onImportAstryxThemeTokens(theme.id)
+                        setImportStatus(`Imported 5 Astryx ${theme.name} color tokens.`)
+                      }}
+                    >
+                      Import tokens
+                    </button>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+
+        <div className="category-pill-bar" role="toolbar" aria-label="Astryx component categories" style={{ marginTop: 18 }}>
+          {['All', ...ASTRYX_CATEGORIES].map((category) => (
+            <button
+              key={category}
+              type="button"
+              className="category-pill"
+              aria-pressed={selectedAstryxCategory === category}
+              onClick={() => setSelectedAstryxCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="library-component-grid">
+          {filteredAstryxKit.map((component) => (
+            <article className="library-component-card" key={component.id}>
+              <div className="library-component-preview">
+                {component.astryxComponent === 'Button' ? (
+                  <Button
+                    label={component.text}
+                    variant={component.astryxVariant === 'secondary' ? 'secondary' : 'primary'}
+                    size="sm"
+                  />
+                ) : component.astryxComponent === 'Badge' ? (
+                  <Badge label={component.text} variant="neutral" />
+                ) : (
+                  <span
+                    className={`library-sample sample-${component.type}`}
+                    style={{
+                      color: component.color,
+                      backgroundColor: component.background,
+                      width: Math.min(component.width, 210),
+                      minHeight: Math.min(component.height, 64),
+                      borderRadius: component.borderRadius,
+                      fontSize: component.fontSize ? Math.min(component.fontSize, 15) : undefined,
+                      fontWeight: component.fontWeight
+                    }}
+                  >
+                    {component.type === 'rectangle' ? '' : component.text}
+                  </span>
+                )}
+              </div>
+              <div className="library-component-details">
+                <strong>{component.name}</strong>
+                <span>{component.description}</span>
+                <div>
+                  <button
+                    className="library-add-button"
+                    aria-label={`Insert ${component.name} onto canvas`}
+                    onClick={() => onInsertComponent(component)}
+                  >
+                    Add to canvas <span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <section className="workspace-section" aria-labelledby="components-heading">
         <div className="workspace-section-heading"><div><h2 id="components-heading">Saved components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
@@ -456,7 +593,39 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
       <header className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PREFERENCES</div><h1>Settings</h1><p>Choose how this local workspace looks, connects to AI providers, and behaves.</p></div></header>
       <section className="settings-card" aria-label="Workspace preferences">
         <div className="settings-group"><div><h2>Workspace</h2><p>This name appears in the navigation sidebar.</p></div><label className="settings-field"><span>Workspace name</span><input value={settings.workspaceName} aria-label="Workspace name" maxLength={60} onChange={(event) => onChange({ ...settings, workspaceName: event.target.value })} /></label></div>
-        <div className="settings-group"><div><h2>Appearance</h2><p>Use a light or dark interface, or follow your system setting.</p></div><label className="settings-field"><span>Color theme</span><select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+        <div className="settings-group">
+          <div>
+            <h2>Appearance</h2>
+            <p>Use a light or dark interface, and pick any of Meta&apos;s 7 official Astryx design system themes.</p>
+          </div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <label className="settings-field">
+              <span>Color theme</span>
+              <select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}>
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
+            <label className="settings-field">
+              <span>Astryx design system theme</span>
+              <select
+                aria-label="Astryx design system theme"
+                value={settings.astryxTheme ?? 'neutral'}
+                onChange={(event) => onChange({ ...settings, astryxTheme: event.target.value as AstryxThemeId })}
+              >
+                {ASTRYX_THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name} — {t.packageName}</option>
+                ))}
+              </select>
+            </label>
+            <div className="astryx-live-preview-strip">
+              <Button label="Primary" variant="primary" size="sm" />
+              <Button label="Secondary" variant="secondary" size="sm" />
+              <Badge label={`Theme: ${settings.astryxTheme ?? 'neutral'}`} variant="neutral" />
+            </div>
+          </div>
+        </div>
         <div className="settings-group"><div><h2>Project safety</h2><p>Ask before removing a project and its saved canvas.</p></div><label className="settings-checkbox"><input type="checkbox" checked={settings.confirmDelete} aria-label="Confirm before deleting projects" onChange={(event) => onChange({ ...settings, confirmDelete: event.target.checked })} /><span>Confirm before deleting projects</span></label></div>
 
         <div className="settings-group">

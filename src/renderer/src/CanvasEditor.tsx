@@ -13,6 +13,7 @@ import {
   normalizeCanvasDocument,
   resolveColorToken,
   resolveScaleToken,
+  type AstryxThemeId,
   type CanvasComment,
   type CanvasDocument,
   type CanvasElement,
@@ -130,6 +131,7 @@ type CanvasEditorProps = {
   colorTokens?: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  astryxTheme?: AstryxThemeId
   aiConfig?: AiRequestConfig
   animateCursors?: boolean
   openAiPromptSignal?: number
@@ -146,6 +148,7 @@ function CanvasEditor({
   colorTokens,
   spacingTokens,
   radiusTokens,
+  astryxTheme = 'neutral',
   aiConfig,
   animateCursors = true,
   openAiPromptSignal = 0,
@@ -1727,6 +1730,7 @@ function CanvasEditor({
           colorTokens={colorTokens}
           spacingTokens={spacingTokens}
           radiusTokens={radiusTokens}
+          astryxTheme={astryxTheme}
           onClose={() => setExportOpen(false)}
         />
       )}

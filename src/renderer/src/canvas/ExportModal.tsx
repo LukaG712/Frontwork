@@ -1,9 +1,15 @@
 import { useMemo, useState } from 'react'
 import { exportW3cDesignTokens } from '../../../shared/designTokensCodec'
-import { exportFrameToHtmlCss, exportFrameToNextJs, exportFrameToReactTailwind, generateTokensCss } from '../../../shared/exportReactTailwind'
-import type { CanvasDocument, CanvasElement, CanvasFrame, ColorToken, ScaleToken } from '../../../shared/schema'
+import {
+  exportFrameToAstryxReact,
+  exportFrameToHtmlCss,
+  exportFrameToNextJs,
+  exportFrameToReactTailwind,
+  generateTokensCss
+} from '../../../shared/exportReactTailwind'
+import type { AstryxThemeId, CanvasDocument, CanvasElement, CanvasFrame, ColorToken, ScaleToken } from '../../../shared/schema'
 
-type ExportTab = 'react-tailwind' | 'nextjs' | 'html-css' | 'tokens-css' | 'w3c-tokens' | 'frontwork-json'
+type ExportTab = 'react-tailwind' | 'astryx-react' | 'nextjs' | 'html-css' | 'tokens-css' | 'w3c-tokens' | 'frontwork-json'
 
 type ExportModalProps = {
   document: CanvasDocument
@@ -12,6 +18,7 @@ type ExportModalProps = {
   colorTokens?: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  astryxTheme?: AstryxThemeId
   onClose: () => void
 }
 
@@ -22,6 +29,7 @@ export function ExportModal({
   colorTokens = [],
   spacingTokens = [],
   radiusTokens = [],
+  astryxTheme = 'neutral',
   onClose
 }: ExportModalProps) {
   const [tab, setTab] = useState<ExportTab>('react-tailwind')
@@ -30,6 +38,9 @@ export function ExportModal({
   const code = useMemo(() => {
     if (tab === 'react-tailwind') {
       return exportFrameToReactTailwind(frame, elements, { colorTokens, radiusTokens })
+    }
+    if (tab === 'astryx-react') {
+      return exportFrameToAstryxReact(frame, elements, { colorTokens, radiusTokens, astryxTheme })
     }
     if (tab === 'nextjs') {
       return exportFrameToNextJs(frame, elements, { colorTokens, radiusTokens })
@@ -44,10 +55,10 @@ export function ExportModal({
       return exportW3cDesignTokens(colorTokens, spacingTokens, radiusTokens)
     }
     return JSON.stringify(canvasDocument, null, 2)
-  }, [tab, frame, elements, colorTokens, spacingTokens, radiusTokens, canvasDocument])
+  }, [tab, frame, elements, colorTokens, spacingTokens, radiusTokens, astryxTheme, canvasDocument])
 
   const safeBase = frame.name.replace(/[^a-zA-Z0-9]+/g, '') || 'Frame'
-  const filename = tab === 'react-tailwind' || tab === 'nextjs'
+  const filename = tab === 'react-tailwind' || tab === 'astryx-react' || tab === 'nextjs'
     ? `${safeBase}.tsx`
     : tab === 'html-css'
       ? `${safeBase.toLowerCase()}.html`
@@ -83,13 +94,14 @@ export function ExportModal({
         <header className="export-modal-header">
           <div>
             <h2>Export “{frame.name}”</h2>
-            <p>Generate React + Tailwind, Next.js, standalone HTML/CSS, W3C tokens, or a portable Frontwork document.</p>
+            <p>Generate React + Tailwind, Astryx React (@astryxdesign/core), Next.js, HTML/CSS, W3C tokens, or Frontwork JSON.</p>
           </div>
           <button className="layer-mini-button" aria-label="Close export dialog" onClick={onClose}>×</button>
         </header>
 
         <div className="export-modal-tabs" role="tablist" aria-label="Export format">
           <button role="tab" aria-selected={tab === 'react-tailwind'} onClick={() => setTab('react-tailwind')}>React + Tailwind</button>
+          <button role="tab" aria-selected={tab === 'astryx-react'} onClick={() => setTab('astryx-react')}>Astryx React</button>
           <button role="tab" aria-selected={tab === 'nextjs'} onClick={() => setTab('nextjs')}>Next.js</button>
           <button role="tab" aria-selected={tab === 'html-css'} onClick={() => setTab('html-css')}>HTML + CSS</button>
           <button role="tab" aria-selected={tab === 'tokens-css'} onClick={() => setTab('tokens-css')}>CSS Tokens</button>
