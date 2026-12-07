@@ -2,6 +2,28 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.6: `@ui-sdk/react` Showcase Website, Web Interface Guidelines AI Critique & Agent Skill
+
+### Changes
+
+- **Interactive Showcase Website (`website/` + `.github/workflows/pages.yml`):**
+  - Built a standalone obsidian showcase site on **`@ui-sdk/react`** (`Tabs`, `TabsList`, `TabsTab`, `TabsIndicator`, `SegmentedControl`, `SegmentedControlItem`, `SegmentedControlIndicator`) + React 19 + Vite.
+  - Dynamically loads `kits/registry.json` and every `.frontwork-kit.json` pack (Frontwork Studio Kit's 93 components, Frontwork Display Type Pack's 12 commercial-free display fonts, Obsidian SaaS, Glass & Commerce, Minimal Editorial) with live visual component previews, color token swatches, search, category filters, and 1-click `.frontwork-kit.json` download.
+  - Added `.github/workflows/pages.yml` for automatic GitHub Pages deployment on push to `main`.
+- **Vercel Labs Ecosystem Integrations:**
+  - Upgraded `critiqueFrameWithAi` in `src/main/ai/aiClient.ts` with **Web Interface Guidelines** accessibility, contrast (4.5:1), 8px rhythm, and target-size rules.
+  - Added official `vercel-labs/skills`-compatible **Frontwork Agent Skill** at `skills/frontwork/SKILL.md` (`npx skills add LukaG712/Frontwork`).
+- **Version:** Bumped `package.json` to `0.1.6`.
+
+### Verification
+
+- `website/`: `npx tsc --noEmit && npm run build` (built in 2.81s).
+- Root app: `npm run typecheck && npm test`.
+
+### Handoff
+
+- Open PR #22 for `v0.1.6-website-and-vercel-labs` into `main`. Enable GitHub Pages (Source: GitHub Actions) in repo Settings to publish the live site.
+
 ## 2026-12-07 — Frontwork v0.1.5: 2x Faster macOS Builds & Interactive Kit Preview Modal
 
 ### Changes
