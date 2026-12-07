@@ -2,16 +2,16 @@
   "version": "1.0.0",
   "kits": [
     {
-      "id": "boardkit-pro",
-      "name": "BoardKit Pro \u2014 Dashboard & Agentic System",
-      "description": "Our flagship 92-component React & Tailwind dashboard design system inspired by BoardUI: Foundations, 49 Base components, 19 Agentic & Dashboard Blocks, 19 Data Charts, and 16 semantic tokens.",
+      "id": "frontwork-studio",
+      "name": "Frontwork Studio Kit",
+      "description": "Our flagship 93-component obsidian dashboard & agentic design system: Foundations, 50 Base primitives, 19 Agentic & Studio Blocks, 19 Data Charts, and 16 semantic tokens.",
       "author": "Frontwork",
       "version": "1.0.0",
       "category": "Dashboard & Agentic",
-      "accent": "#2563eb",
+      "accent": "#3b82f6",
       "componentCount": 93,
       "tokenCount": 16,
-      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/boardkit-pro.frontwork-kit.json"
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/frontwork-studio.frontwork-kit.json"
     },
     {
       "id": "frontwork-display-type",

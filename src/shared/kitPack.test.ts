@@ -45,12 +45,12 @@ describe('kitPack', () => {
   it('validates every published kit pack in kits/', () => {
     const kitsDir = join(process.cwd(), 'kits')
     const files = readdirSync(kitsDir).filter((f) => f.endsWith('.frontwork-kit.json'))
-    expect(files).toContain('boardkit-pro.frontwork-kit.json')
+    expect(files).toContain('frontwork-studio.frontwork-kit.json')
     for (const file of files) {
       const raw = JSON.parse(readFileSync(join(kitsDir, file), 'utf-8'))
       const pack = normalizeKitPack(raw)
       expect(pack.components.length).toBeGreaterThan(0)
-      if (file === 'boardkit-pro.frontwork-kit.json') {
+      if (file === 'frontwork-studio.frontwork-kit.json') {
         expect(pack.components.length).toBeGreaterThanOrEqual(90)
         expect(pack.tokens.length).toBeGreaterThanOrEqual(16)
       }
