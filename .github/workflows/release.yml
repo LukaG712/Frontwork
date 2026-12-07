@@ -17,13 +17,8 @@ jobs:
         include:
           - os: windows-latest
             script: package:win
-            artifact_pattern: dist/*.exe
-          - os: macos-latest
-            script: package:mac
-            artifact_pattern: dist/*.dmg
           - os: ubuntu-latest
             script: package:linux
-            artifact_pattern: dist/*.AppImage
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -50,8 +45,6 @@ jobs:
           path: |
             ~/.cache/electron
             ~/.cache/electron-builder
-            ~/Library/Caches/electron
-            ~/Library/Caches/electron-builder
             ~/AppData/Local/electron/Cache
             ~/AppData/Local/electron-builder/Cache
           key: electron-builder-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -73,8 +66,6 @@ jobs:
           name: frontwork-${{ matrix.os }}
           path: |
             dist/*.exe
-            dist/*.dmg
-            dist/*.zip
             dist/*.AppImage
             dist/*.deb
           if-no-files-found: ignore
@@ -84,14 +75,49 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all packaged artifacts
+      - name: Download Windows & Linux artifacts
         uses: actions/download-artifact@v8
         with:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Create GitHub Release (Windows & Linux)
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: release-artifacts/*
+
+  package-mac:
+    runs-on: macos-14
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache Electron & electron-builder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-builder-macOS-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-builder-macOS-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package macOS DMG
+        run: npm run package:mac
+
+      - name: Attach macOS DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.dmg
