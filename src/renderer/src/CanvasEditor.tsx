@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
   AI_PROVIDER_PRESETS,
   type AiCritiqueResult,
@@ -42,14 +42,15 @@ import { AiPromptBar, type AiPromptOptions } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { AstryxElementRenderer } from './canvas/AstryxElementRenderer'
 import { CanvasContextMenu, type ContextMenuAction } from './canvas/CanvasContextMenu'
-import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
 import { InspectorPanel } from './canvas/InspectorPanel'
 import { LayersPanel, type Selection } from './canvas/LayersPanel'
-import { DiffReviewModal } from './live/DiffReviewModal'
 import { LiveElementInspector } from './live/LiveElementInspector'
 import { LiveWebsiteViewport } from './live/LiveWebsiteViewport'
+
+const ExportModal = lazy(() => import('./canvas/ExportModal').then((m) => ({ default: m.ExportModal })))
+const DiffReviewModal = lazy(() => import('./live/DiffReviewModal').then((m) => ({ default: m.DiffReviewModal })))
 
 function getShadowCss(shadow?: ShadowSize): string | undefined {
   if (shadow === 'sm') return '0 1px 3px rgba(24, 20, 40, 0.14)'
@@ -74,9 +75,10 @@ function getFrameContentStyle(frame: CanvasFrame): CSSProperties {
 }
 
 type DragState =
-  | ({ mode: 'move' } & Selection & { pointerX: number; pointerY: number; originX: number; originY: number })
+  | ({ mode: 'move' } & Selection & { pointerX: number; pointerY: number; originX: number; originY: number; multiOrigins?: Record<string, { x: number; y: number }> })
   | ({ mode: 'resize'; handle: ResizeHandle } & Selection & { pointerX: number; pointerY: number; origin: Rect })
   | { mode: 'pan'; pointerX: number; pointerY: number; scrollLeft: number; scrollTop: number }
+  | { mode: 'marquee'; frameId: string; frameRect: DOMRect; startX: number; startY: number; currentX: number; currentY: number }
 
 type PreviewViewport = 'desktop' | 'tablet' | 'mobile'
 type PreviewSource = 'design' | 'website'
@@ -397,7 +399,7 @@ function CanvasEditor({
     }))
   }
 
-  function select(next: Selection | null, additive = false) {
+  function select(next: Selection | null, additive = false, ignoreGroup = false) {
     if (additive && next?.type === 'element') {
       setMultiSelectedIds((current) => {
         const updated = new Set(current)
@@ -409,7 +411,17 @@ function CanvasEditor({
       setSelection(next)
       return
     }
-    setMultiSelectedIds(next?.type === 'element' ? new Set([next.id]) : new Set())
+    if (next?.type === 'element') {
+      const targetEl = elements.find((el) => el.id === next.id)
+      if (!ignoreGroup && targetEl?.groupId) {
+        const groupMembers = elements.filter((el) => el.groupId === targetEl.groupId).map((el) => el.id)
+        setMultiSelectedIds(new Set(groupMembers))
+      } else {
+        setMultiSelectedIds(new Set([next.id]))
+      }
+    } else {
+      setMultiSelectedIds(new Set())
+    }
     setSelection(next)
   }
 
@@ -421,6 +433,29 @@ function CanvasEditor({
   function handleDistribute(axis: DistributeAxis) {
     if (multiSelectedIds.size < 3) return
     updateActivePage((page) => ({ ...page, elements: distributeElements(page.elements, multiSelectedIds, axis) }))
+  }
+
+  function groupSelectedElements() {
+    if (multiSelectedIds.size < 2) return
+    const nextGroupId = createId('group')
+    updateActivePage((page) => ({
+      ...page,
+      elements: page.elements.map((el) => (multiSelectedIds.has(el.id) ? { ...el, groupId: nextGroupId } : el))
+    }))
+  }
+
+  function ungroupSelectedElements() {
+    const targetIds = new Set(multiSelectedIds)
+    if (selection?.type === 'element') targetIds.add(selection.id)
+    if (targetIds.size === 0) return
+    const groupIdsToClear = new Set(
+      elements.filter((el) => targetIds.has(el.id) && el.groupId).map((el) => el.groupId!)
+    )
+    if (groupIdsToClear.size === 0) return
+    updateActivePage((page) => ({
+      ...page,
+      elements: page.elements.map((el) => (el.groupId && groupIdsToClear.has(el.groupId) ? { ...el, groupId: undefined } : el))
+    }))
   }
 
   function addCommentOnFrame(frameId: string, x: number, y: number) {
@@ -686,6 +721,12 @@ function CanvasEditor({
         duplicateSelection()
         return
       }
+      if (mod && event.key.toLowerCase() === 'g') {
+        event.preventDefault()
+        if (event.shiftKey) ungroupSelectedElements()
+        else groupSelectedElements()
+        return
+      }
       if (mod && event.key.toLowerCase() === 'j') {
         event.preventDefault()
         setPreviewMode(false)
@@ -753,20 +794,39 @@ function CanvasEditor({
       select(target, true)
       return
     }
+    let activeDragIds: Set<string> | null = null
     if (target.type === 'element') {
       const el = elements.find((item) => item.id === target.id)
       if (el?.locked) {
-        select(target)
+        select(target, false, event.altKey)
         return
+      }
+      if (!event.altKey && multiSelectedIds.has(target.id) && multiSelectedIds.size >= 2) {
+        activeDragIds = new Set(multiSelectedIds)
+      } else if (!event.altKey && el?.groupId) {
+        activeDragIds = new Set(elements.filter((item) => item.groupId === el.groupId).map((item) => item.id))
       }
     }
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    select(target)
+    if (activeDragIds && activeDragIds.size >= 2) {
+      setMultiSelectedIds(activeDragIds)
+      setSelection(target)
+    } else {
+      select(target, false, event.altKey)
+    }
+    const multiOrigins: Record<string, { x: number; y: number }> | undefined =
+      activeDragIds && activeDragIds.size >= 2
+        ? Object.fromEntries(
+            elements
+              .filter((item) => activeDragIds!.has(item.id) && !item.locked)
+              .map((item) => [item.id, { x: item.x, y: item.y }])
+          )
+        : undefined
     // Snapshot the pre-drag document once so pointermove updates live without flooding undo history.
     setHistory((current) => pushHistory(current, { ...current.present }))
-    setDrag({ mode: 'move', ...target, pointerX: event.clientX, pointerY: event.clientY, originX: x, originY: y })
+    setDrag({ mode: 'move', ...target, pointerX: event.clientX, pointerY: event.clientY, originX: x, originY: y, multiOrigins })
   }
 
   function startResizeDrag(event: ReactPointerEvent<HTMLElement>, target: Selection, handle: ResizeHandle, origin: Rect) {
@@ -802,6 +862,12 @@ function CanvasEditor({
       }
       return
     }
+    if (drag.mode === 'marquee') {
+      const currentX = (event.clientX - drag.frameRect.left) / zoom
+      const currentY = (event.clientY - drag.frameRect.top) / zoom
+      setDrag({ ...drag, currentX, currentY })
+      return
+    }
 
     const dx = (event.clientX - drag.pointerX) / zoom
     const dy = (event.clientY - drag.pointerY) / zoom
@@ -818,17 +884,26 @@ function CanvasEditor({
       } else {
         const currentEl = elements.find((el) => el.id === drag.id)
         if (!currentEl) return
+        const movingIds = drag.multiOrigins ? new Set(Object.keys(drag.multiOrigins)) : new Set([drag.id])
         const siblings = elements
-          .filter((el) => el.frameId === currentEl.frameId && el.id !== currentEl.id && el.visible !== false)
+          .filter((el) => el.frameId === currentEl.frameId && !movingIds.has(el.id) && el.visible !== false)
           .map((el) => ({ x: el.x, y: el.y, width: el.width, height: el.height }))
         const snapped = computeSnapPosition(
           { x: rawX, y: rawY, width: currentEl.width, height: currentEl.height },
           siblings
         )
         setSnapGuides(snapped.guides)
+        const appliedDx = snapped.x - drag.originX
+        const appliedDy = snapped.y - drag.originY
         updateActivePage((page) => ({
           ...page,
-          elements: page.elements.map((element) => element.id === drag.id ? { ...element, x: snapped.x, y: snapped.y } : element)
+          elements: page.elements.map((element) => {
+            if (drag.multiOrigins && drag.multiOrigins[element.id]) {
+              const orig = drag.multiOrigins[element.id]
+              return { ...element, x: Math.max(0, Math.round(orig.x + appliedDx)), y: Math.max(0, Math.round(orig.y + appliedDy)) }
+            }
+            return element.id === drag.id ? { ...element, x: snapped.x, y: snapped.y } : element
+          })
         }), false)
       }
       return
@@ -855,6 +930,30 @@ function CanvasEditor({
   }
 
   function endPointerInteraction() {
+    if (drag?.mode === 'marquee') {
+      const minX = Math.min(drag.startX, drag.currentX)
+      const maxX = Math.max(drag.startX, drag.currentX)
+      const minY = Math.min(drag.startY, drag.currentY)
+      const maxY = Math.max(drag.startY, drag.currentY)
+      if (maxX - minX >= 4 || maxY - minY >= 4) {
+        const hitIds = elements
+          .filter((el) =>
+            el.frameId === drag.frameId &&
+            el.visible !== false &&
+            el.x + el.width >= minX &&
+            el.x <= maxX &&
+            el.y + el.height >= minY &&
+            el.y <= maxY
+          )
+          .map((el) => el.id)
+        if (hitIds.length > 0) {
+          setMultiSelectedIds(new Set(hitIds))
+          setSelection({ type: 'element', id: hitIds[0] })
+        }
+      }
+      setDrag(null)
+      return
+    }
     if (drag) {
       setDrag(null)
       setSnapGuides([])
@@ -1402,6 +1501,15 @@ function CanvasEditor({
           <button type="button" onClick={() => handleAlign('bottom')}>Align bottom</button>
           <button type="button" disabled={multiSelectedIds.size < 3} onClick={() => handleDistribute('horizontal')}>Distribute H</button>
           <button type="button" disabled={multiSelectedIds.size < 3} onClick={() => handleDistribute('vertical')}>Distribute V</button>
+          <button type="button" onClick={groupSelectedElements} title="Group selected layers (Ctrl+G)">Group</button>
+          <button
+            type="button"
+            disabled={!elements.some((el) => multiSelectedIds.has(el.id) && el.groupId)}
+            onClick={ungroupSelectedElements}
+            title="Ungroup selected layers (Ctrl+Shift+G)"
+          >
+            Ungroup
+          </button>
         </div>
       )}
 
@@ -1731,8 +1839,26 @@ function CanvasEditor({
                             return
                           }
                           select({ type: 'frame', id: frame.id })
+                          if (event.button === 0 && !spacePressed && event.target === event.currentTarget) {
+                            const rect = event.currentTarget.getBoundingClientRect()
+                            const startX = (event.clientX - rect.left) / zoom
+                            const startY = (event.clientY - rect.top) / zoom
+                            setDrag({ mode: 'marquee', frameId: frame.id, frameRect: rect, startX, startY, currentX: startX, currentY: startY })
+                          }
                         }}
                       >
+                        {drag?.mode === 'marquee' && drag.frameId === frame.id && (
+                          <div
+                            className="canvas-marquee-box"
+                            aria-hidden="true"
+                            style={{
+                              left: Math.min(drag.startX, drag.currentX),
+                              top: Math.min(drag.startY, drag.currentY),
+                              width: Math.abs(drag.currentX - drag.startX),
+                              height: Math.abs(drag.currentY - drag.startY)
+                            }}
+                          />
+                        )}
                         {frameElements.map((element) => {
                           const isElSelected = (selection?.type === 'element' && selection.id === element.id) || multiSelectedIds.has(element.id)
                           const isChoreographyHidden = hiddenDuringChoreography.has(element.id)
@@ -2024,29 +2150,33 @@ function CanvasEditor({
       </div>
 
       {exportOpen && previewFrame && (
-        <ExportModal
-          document={document}
-          frame={previewFrame}
-          elements={elements}
-          colorTokens={colorTokens}
-          spacingTokens={spacingTokens}
-          radiusTokens={radiusTokens}
-          astryxTheme={astryxTheme}
-          defaultFormat={resolvedExportDefaults.defaultFormat}
-          onClose={() => setExportOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ExportModal
+            document={document}
+            frame={previewFrame}
+            elements={elements}
+            colorTokens={colorTokens}
+            spacingTokens={spacingTokens}
+            radiusTokens={radiusTokens}
+            astryxTheme={astryxTheme}
+            defaultFormat={resolvedExportDefaults.defaultFormat}
+            onClose={() => setExportOpen(false)}
+          />
+        </Suspense>
       )}
 
       {diffModalOpen && (
-        <DiffReviewModal
-          changeSet={changeSet}
-          applying={applyingDiff}
-          feedback={diffFeedback}
-          onApply={() => void handleApplyDiffs()}
-          onDiscard={() => void handleDiscardDiffs()}
-          onRevert={() => void handleRevertLastApply()}
-          onClose={() => setDiffModalOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <DiffReviewModal
+            changeSet={changeSet}
+            applying={applyingDiff}
+            feedback={diffFeedback}
+            onApply={() => void handleApplyDiffs()}
+            onDiscard={() => void handleDiscardDiffs()}
+            onRevert={() => void handleRevertLastApply()}
+            onClose={() => setDiffModalOpen(false)}
+          />
+        </Suspense>
       )}
 
       {contextMenu && (

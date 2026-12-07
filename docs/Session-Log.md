@@ -2,6 +2,25 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.1: Custom App Icon, Marquee Selection & Grouping, Update Checker, Code Splitting & Headless CI
+
+### Changes
+
+- **Custom Frontwork Obsidian App Icons:** Generated supersampled matte obsidian squircle icons (`build/icon.png` 512×512, `build/icon.ico` multi-size 16–256, `build/icon.icns` 256/512) and wired `BrowserWindow` icon in `src/main/index.ts` so desktop builds and taskbars show the custom Frontwork brand icon.
+- **Drag-Box Marquee Multi-Selection & Layer Grouping (`Ctrl+G` / `Ctrl+Shift+G`):** Added `groupId` to `CanvasElement` in `src/shared/schema.ts`, drag-box marquee selection (`.canvas-marquee-box`) on empty canvas frame space, group-aware selection & synchronized multi-layer dragging, and `Group` / `Ungroup` buttons in `.align-toolbar`.
+- **In-App GitHub Releases Update Checker:** Added `updates:check` and `updates:open-release` IPC handlers in `src/main/index.ts`, exposed `window.frontwork.updates` in `src/preload/index.ts` and `vite-env.d.ts`, and added the **Software Updates** card in `SettingsView.tsx`.
+- **Dead Code Cleanup & Renderer Code-Splitting:** Removed the unused legacy `SettingsView` from `WorkspaceViews.tsx` (and cleaned unused imports) and lazy-loaded `ExportModal` and `DiffReviewModal` via `React.lazy` + `<Suspense>` in `CanvasEditor.tsx`.
+- **Headless Electron Smoke & Preload CI Verification:** Added CommonJS preload verification (`out/preload/index.cjs` & `previewPreload.cjs`) and headless `xvfb-run` Electron startup smoke check to `.github/workflows/ci.yml`.
+- **Version:** Bumped `package.json` to `0.1.1`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR for `v0.1.1-polish-and-icons` into `main`; once merged, tag `v0.1.1` to publish installers.
+
 ## 2026-12-07 — Frontwork v0.1.0 (Fresh Release): Inline Editing, Context Menu, SVG/PNG Export, Project Clone/Import & Fast CI
 
 ### Changes

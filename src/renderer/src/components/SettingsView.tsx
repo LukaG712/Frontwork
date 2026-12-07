@@ -47,7 +47,8 @@ const KEYBOARD_SHORTCUTS: { keys: string; action: string; scope: string }[] = [
   { keys: '[ / ]', action: 'Send layer backward / bring forward', scope: 'Canvas' },
   { keys: 'Arrow / Shift + Arrow', action: 'Nudge selected layer by 1px / 10px', scope: 'Canvas' },
   { keys: 'Space + Drag', action: 'Pan around the canvas viewport', scope: 'Canvas' },
-  { keys: 'Shift + Click', action: 'Multi-select layers for Align & Distribute', scope: 'Canvas' },
+  { keys: 'Shift + Click / Drag Box', action: 'Multi-select layers for Align, Distribute & Group', scope: 'Canvas' },
+  { keys: 'Ctrl + G / Ctrl + Shift + G', action: 'Group or ungroup selected layers', scope: 'Canvas' },
   { keys: 'Delete / Backspace', action: 'Delete selected layer or frame', scope: 'Canvas' }
 ]
 
@@ -90,6 +91,13 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
   const [keyStatus, setKeyStatus] = useState<AiKeyStatus>({ openrouter: false, openai: false, anthropic: false })
   const [keyMessage, setKeyMessage] = useState('')
   const [testStatus, setTestStatus] = useState<{ state: 'idle' | 'testing' | 'ok' | 'error'; message: string }>({ state: 'idle', message: '' })
+  const [updateState, setUpdateState] = useState<{
+    status: 'idle' | 'checking' | 'done' | 'error'
+    message: string
+    hasUpdate?: boolean
+    latestVersion?: string
+    releaseUrl?: string
+  }>({ status: 'idle', message: '' })
 
   useEffect(() => {
     let active = true
@@ -230,6 +238,41 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
     setDataMessage('Settings reset to defaults.')
   }
 
+  async function handleCheckForUpdates() {
+    const updatesBridge = window.frontwork?.updates
+    if (!updatesBridge) {
+      setUpdateState({ status: 'error', message: 'Update checks are available in the desktop app.' })
+      return
+    }
+    setUpdateState({ status: 'checking', message: 'Checking GitHub Releases…' })
+    try {
+      const result = await updatesBridge.check()
+      if (!result.ok) {
+        setUpdateState({ status: 'error', message: result.error ?? 'Could not check for updates.' })
+        return
+      }
+      if (result.hasUpdate && result.latestVersion) {
+        setUpdateState({
+          status: 'done',
+          hasUpdate: true,
+          latestVersion: result.latestVersion,
+          releaseUrl: result.releaseUrl,
+          message: `Update available: v${result.latestVersion} (you have v${result.currentVersion}).`
+        })
+      } else {
+        setUpdateState({
+          status: 'done',
+          hasUpdate: false,
+          latestVersion: result.latestVersion,
+          releaseUrl: result.releaseUrl,
+          message: `You're up to date on Frontwork v${result.currentVersion}.`
+        })
+      }
+    } catch {
+      setUpdateState({ status: 'error', message: 'Network error while checking for updates.' })
+    }
+  }
+
   return (
     <div className="page-content app-page">
       <header className="page-heading">
@@ -349,6 +392,41 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                     />
                     <span>Confirm before deleting projects</span>
                   </label>
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <div>
+                  <h2>Software Updates</h2>
+                  <p>Check GitHub Releases for newer Frontwork desktop installers.</p>
+                </div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div className="settings-key-row">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      style={{ marginTop: 0 }}
+                      disabled={updateState.status === 'checking'}
+                      onClick={() => void handleCheckForUpdates()}
+                    >
+                      {updateState.status === 'checking' ? 'Checking…' : 'Check for updates'}
+                    </button>
+                    {updateState.releaseUrl && updateState.hasUpdate && (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        style={{ marginTop: 0, height: 32 }}
+                        onClick={() => void window.frontwork?.updates?.openRelease(updateState.releaseUrl!)}
+                      >
+                        Download v{updateState.latestVersion} ↗
+                      </button>
+                    )}
+                  </div>
+                  {updateState.message && (
+                    <span className={`settings-inline-note${updateState.status === 'error' ? ' is-error' : ''}`} role="status">
+                      {updateState.message}
+                    </span>
+                  )}
                 </div>
               </div>
             </>
