@@ -2,6 +2,25 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.3: Pro Libraries Studio Redesign & Auto-Loaded Kit Registry
+
+### Changes
+
+- **Upgraded Libraries View (`WorkspaceViews.tsx` + `styles.css`):**
+  - Added a crisp **Libraries section tab bar** (`All Libraries`, `Kit Registry`, `My Library`, `Meta Astryx`, `Frontwork UI Kit`, `Tokens & AI`) with live item counts so users can jump straight to any library without endless scrolling.
+  - Redesigned **Live UI Kit Registry** into a responsive 2-column obsidian card grid (`.kit-registry-grid` / `.kit-registry-card`) with a highlighted `Flagship` card style for **BoardKit Pro**, top accent hairlines, version badges, metadata pills, and right-aligned install buttons — and auto-loads GitHub Kits on open.
+  - Added a **Search bar** and **dynamic category filter pills** to **Saved & Installed Components** (essential for navigating 93+ BoardKit Pro components), plus rich text/surface previews for rectangle components.
+  - Unified header action buttons (`Import kit`, `Export kit`, `Import W3C .tokens.json`) to a crisp `32px` studio height.
+- **Version:** Bumped `package.json` to `0.1.3`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR #16 for `v0.1.3-libraries-ui-upgrade` into `main`.
+
 ## 2026-12-07 — Frontwork v0.1.2: 2x Faster Windows Packaging & Multi-Layer Canvas Polish
 
 ### Changes

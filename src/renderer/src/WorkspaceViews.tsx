@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import {
@@ -132,6 +132,9 @@ export function LibrariesView({
   onDeleteToken,
   onOpenSettings
 }: LibrariesViewProps) {
+  const [activeTab, setActiveTab] = useState<'all' | 'registry' | 'saved' | 'astryx' | 'uikit' | 'tokens'>('all')
+  const [savedQuery, setSavedQuery] = useState('')
+  const [savedCategory, setSavedCategory] = useState('All')
   const [componentName, setComponentName] = useState('')
   const [tokenName, setTokenName] = useState('')
   const [tokenValue, setTokenValue] = useState('#6f5be8')
@@ -154,6 +157,41 @@ export function LibrariesView({
       return new Set()
     }
   })
+
+  useEffect(() => {
+    const kitsBridge = window.frontwork?.kits
+    if (!kitsBridge) return
+    let active = true
+    setRegistryLoading(true)
+    void kitsBridge.fetchRegistry().then((result) => {
+      if (!active) return
+      if (result.ok && Array.isArray(result.kits)) {
+        setRegistryKits(result.kits as KitRegistryEntry[])
+      } else if (result.error) {
+        setRegistryMessage(result.error)
+      }
+    }).catch(() => undefined).finally(() => {
+      if (active) setRegistryLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  const savedCategories = useMemo(() => {
+    const cats = new Set<string>()
+    for (const c of components) {
+      if (c.category) cats.add(c.category)
+    }
+    return ['All', ...Array.from(cats)]
+  }, [components])
+
+  const filteredSavedComponents = useMemo(() => {
+    const q = savedQuery.trim().toLowerCase()
+    return components.filter((c) => {
+      if (savedCategory !== 'All' && (c.category ?? 'Custom') !== savedCategory) return false
+      if (q && !`${c.name} ${c.type} ${c.category ?? ''} ${c.text}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [components, savedCategory, savedQuery])
 
   function markKitInstalled(kitId: string) {
     setInstalledKitIds((current) => {
@@ -311,31 +349,65 @@ export function LibrariesView({
     }
   }
 
+  const showRegistry = activeTab === 'all' || activeTab === 'registry'
+  const showSaved = activeTab === 'all' || activeTab === 'saved'
+  const showAstryx = activeTab === 'all' || activeTab === 'astryx'
+  const showUiKit = activeTab === 'all' || activeTab === 'uikit'
+  const showTokens = activeTab === 'all' || activeTab === 'tokens'
+
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div><h1>Libraries</h1><p>Install UI kit packs without updating the app, browse built-in kits, and manage design tokens.</p></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div>
+          <div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div>
+          <h1>Libraries</h1>
+          <p>Install UI kit packs from GitHub without updating the app, browse built-in kits, and manage design tokens.</p>
+        </div>
+        <div className="libraries-header-actions">
           {onInstallKitPack && (
-            <label className="primary-button" style={{ marginTop: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
-              Import .frontwork-kit.json
+            <label className="primary-button libraries-action-btn">
+              Import kit
               <input type="file" accept=".json,.frontwork-kit.json" className="sr-only" onChange={(event) => void handleKitFileImport(event)} />
             </label>
           )}
-          <button type="button" className="secondary-button" style={{ marginTop: 0 }} onClick={handleExportMyKit}>
-            Export my kit
+          <button type="button" className="secondary-button libraries-action-btn" onClick={handleExportMyKit}>
+            Export kit
           </button>
           {onImportW3cTokens && (
-            <label className="secondary-button" style={{ marginTop: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+            <label className="secondary-button libraries-action-btn">
               Import W3C .tokens.json
               <input type="file" accept=".json,.tokens.json" className="sr-only" onChange={(event) => void handleTokenFileImport(event)} />
             </label>
           )}
         </div>
       </header>
-      {importStatus && <p className="empty-inline" role="status" style={{ marginBottom: 18 }}>{importStatus}</p>}
 
-      {onInstallKitPack && (
+      <nav className="libraries-tab-bar" role="tablist" aria-label="Library sections">
+        {[
+          { id: 'all', label: 'All Libraries' },
+          { id: 'registry', label: 'Kit Registry', count: registryKits.length || undefined },
+          { id: 'saved', label: 'My Library', count: components.length },
+          { id: 'astryx', label: 'Meta Astryx' },
+          { id: 'uikit', label: 'Frontwork UI Kit' },
+          { id: 'tokens', label: 'Tokens & AI', count: tokens.length }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className={`libraries-tab-pill${activeTab === tab.id ? ' is-active' : ''}`}
+            onClick={() => setActiveTab(tab.id as typeof activeTab)}
+          >
+            <span>{tab.label}</span>
+            {typeof tab.count === 'number' && <span className="libraries-tab-count">{tab.count}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {importStatus && <div className="libraries-status-banner" role="status">{importStatus}</div>}
+
+      {onInstallKitPack && showRegistry && (
         <section className="workspace-section" aria-labelledby="kit-registry-heading">
           <div className="workspace-section-heading">
             <div>
@@ -344,42 +416,53 @@ export function LibrariesView({
             </div>
             <button
               type="button"
-              className="secondary-button"
-              style={{ marginTop: 0 }}
+              className="secondary-button libraries-action-btn"
               disabled={registryLoading}
               onClick={() => void handleLoadKitRegistry()}
             >
-              {registryLoading ? 'Loading kits…' : registryKits.length > 0 ? 'Refresh GitHub Kits' : 'Browse GitHub Kits'}
+              {registryLoading ? 'Loading…' : registryKits.length > 0 ? '↻ Refresh Kits' : 'Browse GitHub Kits'}
             </button>
           </div>
           {registryMessage && <p className="empty-inline" role="status">{registryMessage}</p>}
           {registryKits.length > 0 && (
-            <div className="template-grid">
-              {registryKits.map((entry) => {
+            <div className="kit-registry-grid">
+              {registryKits.map((entry, idx) => {
                 const isInstalled = installedKitIds.has(entry.id)
                 const isBusy = installingKitId === entry.id
+                const isFeatured = idx === 0
+                const accent = entry.accent ?? '#3b82f6'
                 return (
-                  <article className="template-card" key={entry.id}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ width: 10, height: 10, borderRadius: 999, background: entry.accent ?? '#3b82f6', display: 'inline-block' }} />
-                        {entry.name}
-                      </strong>
-                      <span className="sidebar-badge">v{entry.version}</span>
+                  <article
+                    className={`kit-registry-card${isFeatured ? ' is-featured' : ''}`}
+                    key={entry.id}
+                    style={{ '--kit-accent': accent } as Record<string, string>}
+                  >
+                    <div className="kit-registry-card-top">
+                      <div className="kit-registry-title-wrap">
+                        <span className="kit-registry-dot" style={{ background: accent }} aria-hidden="true" />
+                        <h3 className="kit-registry-title">{entry.name}</h3>
+                      </div>
+                      <div className="kit-registry-badges">
+                        {isFeatured && <span className="kit-featured-badge">Flagship</span>}
+                        <span className="kit-version-badge">v{entry.version}</span>
+                      </div>
                     </div>
-                    <p>{entry.description}</p>
-                    <small style={{ color: 'var(--ink-soft)' }}>
-                      {entry.componentCount} components{entry.tokenCount ? ` · ${entry.tokenCount} tokens` : ''} · {entry.category}
-                    </small>
-                    <button
-                      type="button"
-                      className={isInstalled ? 'secondary-button' : 'primary-button'}
-                      style={{ marginTop: 8 }}
-                      disabled={isBusy}
-                      onClick={() => void handleInstallRegistryKit(entry)}
-                    >
-                      {isBusy ? 'Installing…' : isInstalled ? 'Installed ✓ (Reinstall)' : 'Install kit'}
-                    </button>
+                    <p className="kit-registry-desc">{entry.description}</p>
+                    <div className="kit-registry-footer">
+                      <div className="kit-registry-meta">
+                        <span className="kit-meta-pill">{entry.componentCount} components</span>
+                        {entry.tokenCount ? <span className="kit-meta-pill">{entry.tokenCount} tokens</span> : null}
+                        <span className="kit-meta-pill">{entry.category}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className={isInstalled ? 'secondary-button kit-install-btn' : 'primary-button kit-install-btn'}
+                        disabled={isBusy}
+                        onClick={() => void handleInstallRegistryKit(entry)}
+                      >
+                        {isBusy ? 'Installing…' : isInstalled ? 'Installed ✓' : 'Install kit'}
+                      </button>
+                    </div>
                   </article>
                 )
               })}
@@ -388,7 +471,7 @@ export function LibrariesView({
         </section>
       )}
 
-      {onApplyAiTheme && aiConfig && (
+      {onApplyAiTheme && aiConfig && showTokens && (
         <section className="workspace-section ai-theme-section" aria-labelledby="ai-theme-heading">
           <div className="workspace-section-heading">
             <div>
@@ -451,6 +534,7 @@ export function LibrariesView({
         </section>
       )}
 
+      {showAstryx && (
       <section className="workspace-section astryx-section" aria-labelledby="astryx-heading">
         <div className="workspace-section-heading">
           <div>
@@ -593,20 +677,86 @@ export function LibrariesView({
           ))}
         </div>
       </section>
+      )}
 
+      {showSaved && (
       <section className="workspace-section" aria-labelledby="components-heading">
-        <div className="workspace-section-heading"><div><h2 id="components-heading">Saved components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
-        <form className="inline-create-form" onSubmit={createComponent}>
-          <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Component name" placeholder="Name a button component" value={componentName} onChange={(event) => setComponentName(event.target.value)} /></label>
-          <button className="secondary-button" type="submit" disabled={!componentName.trim()}>Create component</button>
-        </form>
-        {components.length ? <div className="library-component-grid">{components.map((component) => (
+        <div className="workspace-section-heading">
+          <div>
+            <h2 id="components-heading">Saved &amp; Installed Components</h2>
+            <p>Drop any installed kit component or saved layer directly onto your canvas.</p>
+          </div>
+          <span className="kit-version-badge">{filteredSavedComponents.length} / {components.length}</span>
+        </div>
+        <div className="libraries-saved-controls">
+          <form className="inline-create-form" style={{ margin: 0, flex: 1 }} onSubmit={createComponent}>
+            <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Component name" placeholder="Name a new component" value={componentName} onChange={(event) => setComponentName(event.target.value)} /></label>
+            <button className="secondary-button libraries-action-btn" type="submit" disabled={!componentName.trim()}>Create component</button>
+          </form>
+          {components.length > 0 && (
+            <label className="page-search libraries-filter-search">
+              <span aria-hidden="true">🔍</span>
+              <input
+                aria-label="Search saved components"
+                placeholder={`Filter ${components.length} components…`}
+                value={savedQuery}
+                onChange={(event) => setSavedQuery(event.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        {savedCategories.length > 1 && (
+          <div className="category-pill-bar" role="toolbar" aria-label="Installed component categories" style={{ marginTop: 12 }}>
+            {savedCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className="category-pill"
+                aria-pressed={savedCategory === cat}
+                onClick={() => setSavedCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+        {filteredSavedComponents.length ? <div className="library-component-grid">{filteredSavedComponents.map((component) => (
           <article className="library-component-card" key={component.id}>
-            <div className="library-component-preview"><span className={`library-sample sample-${component.type}`} style={{ color: component.color, backgroundColor: component.background, width: Math.min(component.width, 220), minHeight: Math.min(component.height, 70), borderRadius: component.borderRadius }}>{component.type === 'rectangle' ? '' : component.text}</span></div>
-            <div className="library-component-details"><strong>{component.name}</strong><span>{component.type} · {component.width} × {component.height}</span><div><button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button><button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button></div></div>
+            <div className="library-component-preview">
+              <span
+                className={`library-sample sample-${component.type}`}
+                style={{
+                  color: component.color,
+                  backgroundColor: component.background,
+                  width: Math.min(component.width, 220),
+                  minHeight: Math.min(component.height, 70),
+                  borderRadius: component.borderRadius,
+                  fontSize: component.fontSize ? Math.min(component.fontSize, 13) : 12,
+                  fontWeight: component.fontWeight,
+                  whiteSpace: 'pre-line',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  padding: component.type === 'rectangle' && component.text ? '8px 10px' : undefined,
+                  lineHeight: 1.35
+                }}
+              >
+                {component.text || (component.type === 'rectangle' ? component.name : '')}
+              </span>
+            </div>
+            <div className="library-component-details">
+              <strong>{component.name}</strong>
+              <span>{component.category ? `${component.category} · ` : ''}{component.width} × {component.height}</span>
+              <div>
+                <button className="library-add-button" aria-label={`Add ${component.name} to canvas`} onClick={() => onInsertComponent(component)}>Add to canvas <span aria-hidden="true">↗</span></button>
+                <button className="icon-text-button" aria-label={`Delete component ${component.name}`} onClick={() => onDeleteComponent(component)}>Remove</button>
+              </div>
+            </div>
           </article>
-        ))}</div> : <p className="empty-inline">No components saved yet. Create one or save a selected canvas layer.</p>}
+        ))}</div> : <p className="empty-inline">{components.length ? 'No components match that filter.' : 'No components saved yet. Install a kit above or save a selected canvas layer.'}</p>}
       </section>
+      )}
+
+      {showUiKit && (
       <section className="workspace-section" aria-labelledby="uikit-heading">
         <div className="workspace-section-heading"><div><h2 id="uikit-heading">Frontwork UI Kit</h2><p>Ready-to-use buttons, inputs, cards, navigation, feedback, and typography primitives.</p></div></div>
         <div className="category-pill-bar" role="toolbar" aria-label="UI kit categories">
@@ -654,12 +804,15 @@ export function LibrariesView({
           ))}
         </div>
       </section>
+      )}
+
+      {showTokens && (
       <section className="workspace-section" aria-labelledby="tokens-heading">
         <div className="workspace-section-heading"><div><h2 id="tokens-heading">Color tokens</h2><p>Edit a token color to update every linked layer across your designs.</p></div></div>
         <form className="inline-create-form token-create-form" onSubmit={createToken}>
           <label className="page-search"><span aria-hidden="true">＋</span><input aria-label="Token name" placeholder="Token name" value={tokenName} onChange={(event) => setTokenName(event.target.value)} /></label>
           <label className="token-color-input"><span>Color</span><input aria-label="Token value" type="color" value={tokenValue} onChange={(event) => setTokenValue(event.target.value)} /></label>
-          <button className="secondary-button" type="submit" disabled={!tokenName.trim()}>Add color token</button>
+          <button className="secondary-button libraries-action-btn" type="submit" disabled={!tokenName.trim()}>Add color token</button>
         </form>
         <div className="token-grid">{tokens.map((token) => <article className="token-card" key={token.id}>
           {onUpdateToken ? (
@@ -677,7 +830,8 @@ export function LibrariesView({
           <button className="icon-text-button" aria-label={`Delete token ${token.name}`} onClick={() => onDeleteToken(token)}>Remove</button>
         </article>)}</div>
       </section>
-      {(spacingTokens.length > 0 || radiusTokens.length > 0) && (
+      )}
+      {showTokens && (spacingTokens.length > 0 || radiusTokens.length > 0) && (
         <section className="workspace-section" aria-labelledby="scale-tokens-heading">
           <div className="workspace-section-heading"><div><h2 id="scale-tokens-heading">Spacing &amp; Radius tokens</h2><p>Reusable scale values exported directly into Tailwind CSS variables.</p></div></div>
           <div className="token-grid">
