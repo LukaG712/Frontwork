@@ -2,6 +2,24 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07: Extract Frontwork renderer components
+
+### Changes
+
+- Moved the Home screen into `src/renderer/src/components/HomeView.tsx` and the canvas title, grid, export, preview, and zoom controls into `src/renderer/src/canvas/CanvasEditorToolbar.tsx`.
+- Kept state and event handlers in their existing parents to preserve behavior.
+- Created the local branch `refactor/frontwork-restructure`; left the pre-existing `.gitignore` change uncommitted and made no commits.
+
+### Verification
+
+- `npm run typecheck` passed.
+- `npm test` passed: 22 test files and 77 tests.
+- `npm run build` completed successfully.
+
+### Handoff
+
+- Continue any Frontwork restructuring on `refactor/frontwork-restructure`; the changes are local and uncommitted.
+
 ## 2026-12-07 — Frontwork v0.1.6: `@ui-sdk/react` Showcase Website, Web Interface Guidelines AI Critique & Agent Skill
 
 ### Changes
