@@ -2,6 +2,28 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.4: Desktop Security Hardening, Self-Made Studio Composer & 1-Click Background Update & Restart
+
+### Changes
+
+- **Desktop Security Hardening (`src/main/security.ts` + `src/main/index.ts`):**
+  - Enforced strict production Content-Security-Policy (`PRODUCTION_CSP`), denied all unnecessary OS permissions via `setPermissionRequestHandler`, and added `setWindowOpenHandler(() => ({ action: 'deny' }))` + `will-navigate` origin guards.
+  - Hardened all `storage:*` IPC handlers with `isSafeProjectId` path-traversal rejection, `development-server:start` with `isSafeDevCommand` shell-metacharacter blocking, and `updates:*` / `kits:*` fetches with strict hostname/path URL validation, 10s timeouts, and 5 MB payload limits (+ unit tests in `src/main/security.test.ts`).
+  - Added a **Security & Sandbox** verification status card in `SettingsView.tsx`.
+- **Self-Made Frontwork Studio Composer (`src/renderer/src/components/StudioComposer.tsx`):**
+  - Replaced the static Home Launchpad prompt stub with a real multiline obsidian Studio Composer featuring quick-start prompt chips, AI provider/model selector pill, live Astryx UI toggle, Strict Sandbox indicator, and `Enter ↵` launch that pre-fills `AiPromptBar` on the Canvas.
+- **1-Click Background Update & Restart (`updates:download-and-restart`):**
+  - Extended `updates:check` to match the user's OS/arch installer asset from GitHub Releases and added `updates:download-and-restart` + live `updates:progress` streaming so clicking **Update & Restart** downloads the installer in the background, launches a silent upgrade (`/S` on Windows NSIS, executable launch on Linux, `.dmg` open on macOS), and quits cleanly.
+- **Version:** Bumped `package.json` to `0.1.4`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR #20 for `v0.1.4-security-and-studio-composer` into `main`; once merged, tag `v0.1.4`.
+
 ## 2026-12-07 — Frontwork v0.1.3: Pro Libraries Studio Redesign & Auto-Loaded Kit Registry
 
 ### Changes

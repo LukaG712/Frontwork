@@ -10,6 +10,7 @@ import { getAstryxTheme } from './astryxThemes'
 import CanvasEditor from './CanvasEditor'
 import { CommandPalette, type CommandItem } from './components/CommandPalette'
 import { SettingsView } from './components/SettingsView'
+import { StudioComposer } from './components/StudioComposer'
 import { LibrariesView, ProjectsView } from './WorkspaceViews'
 import {
   createWorkspaceId,
@@ -54,6 +55,7 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => Boolean(loadWorkspaceSettings().defaultSidebarCollapsed))
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [openAiPromptSignal, setOpenAiPromptSignal] = useState(0)
+  const [initialAiPrompt, setInitialAiPrompt] = useState('')
 
   const activeProject = projects.find((project) => project.id === activeProjectId)
   const activeAstryxTheme: AstryxThemeId = settings.astryxTheme ?? 'neutral'
@@ -648,12 +650,39 @@ function App() {
               onNavigate={setActiveView}
               projects={projects}
               onOpenProject={openProject}
-              onStartAi={() => {
+              onStartAi={(promptText, useAstryxChoice) => {
+                if (typeof useAstryxChoice === 'boolean') {
+                  setSettings((s) => ({
+                    ...s,
+                    assistant: {
+                      enabled: true,
+                      provider: aiConfig.provider,
+                      endpointUrl: aiConfig.baseUrl ?? '',
+                      model: aiConfig.model,
+                      ...(s.assistant ?? {}),
+                      defaultUseAstryx: useAstryxChoice
+                    }
+                  }))
+                }
+                setInitialAiPrompt(promptText ?? '')
                 setActiveView('Canvas')
                 setOpenAiPromptSignal((n) => n + 1)
               }}
               providerLabel={AI_PROVIDER_PRESETS[aiConfig.provider]?.label ?? 'AI'}
+              modelLabel={aiConfig.model.split('/').pop() ?? aiConfig.model}
               activeAstryxName={activeAstryxMeta.name}
+              useAstryx={settings.assistant?.defaultUseAstryx ?? true}
+              onToggleUseAstryx={() => setSettings((s) => ({
+                ...s,
+                assistant: {
+                  enabled: true,
+                  provider: aiConfig.provider,
+                  endpointUrl: aiConfig.baseUrl ?? '',
+                  model: aiConfig.model,
+                  ...(s.assistant ?? {}),
+                  defaultUseAstryx: !(s.assistant?.defaultUseAstryx ?? true)
+                }
+              }))}
             />
           ) : activeView === 'Canvas' ? (
             <CanvasEditor
@@ -671,6 +700,7 @@ function App() {
               animateCursors={animateCursors}
               defaultUseAstryx={settings.assistant?.defaultUseAstryx ?? true}
               openAiPromptSignal={openAiPromptSignal}
+              initialAiPrompt={initialAiPrompt}
               onComponentInserted={() => setPendingComponent(null)}
               onTemplateInserted={() => setPendingTemplate(null)}
               onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
@@ -727,14 +757,20 @@ function HomeView({
   onOpenProject,
   onStartAi,
   providerLabel,
-  activeAstryxName
+  modelLabel,
+  activeAstryxName,
+  useAstryx,
+  onToggleUseAstryx
 }: {
   onNavigate: (view: View) => void
   projects: Project[]
   onOpenProject: (project: Project) => void
-  onStartAi: () => void
+  onStartAi: (prompt?: string, useAstryx?: boolean) => void
   providerLabel: string
+  modelLabel: string
   activeAstryxName: string
+  useAstryx: boolean
+  onToggleUseAstryx: () => void
 }) {
   return (
     <div className="page-content home-content">
@@ -743,13 +779,15 @@ function HomeView({
           <div className="eyebrow"><span className="eyebrow-line" /> FRONTWORK STUDIO · LOCAL-FIRST</div>
           <h1>Design, preview, and ship<br />interfaces at full speed.</h1>
           <p>Visual canvas, Meta Astryx components, live code inspection, and multi-agent AI cursors — in one obsidian workspace.</p>
-          <div className="launchpad-composer" onClick={onStartAi} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onStartAi() }}>
-            <span className="launchpad-composer-text">Describe a screen or component for AI agents to build…</span>
-            <div className="launchpad-composer-footer">
-              <span className="launchpad-meta-pill">✦ {providerLabel} · Astryx {activeAstryxName}</span>
-              <span className="launchpad-send-circle" aria-hidden="true">→</span>
-            </div>
-          </div>
+          <StudioComposer
+            providerLabel={providerLabel}
+            modelLabel={modelLabel}
+            activeAstryxName={activeAstryxName}
+            useAstryx={useAstryx}
+            onToggleUseAstryx={onToggleUseAstryx}
+            onSubmitPrompt={(promptText, astryxFlag) => onStartAi(promptText, astryxFlag)}
+            onOpenSettings={() => onNavigate('Settings')}
+          />
           <div className="launchpad-actions">
             <button className="primary-button" onClick={() => onNavigate('Canvas')}>
               <span aria-hidden="true">＋</span> Start with a canvas <span className="button-arrow" aria-hidden="true">↗</span>
