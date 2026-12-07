@@ -124,6 +124,9 @@ export function LayersPanel({
                     >
                       <span aria-hidden="true">{getElementIcon(element.type)}</span>
                       <span>{element.name}</span>
+                      {element.groupId && (
+                        <span className="layer-group-badge" title="Grouped layer" aria-label="Grouped">⊞</span>
+                      )}
                     </button>
                     <div className="canvas-layer-actions">
                       <button

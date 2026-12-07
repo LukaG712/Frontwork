@@ -2259,3 +2259,29 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   background: rgba(59, 130, 246, 0.14);
   border-radius: 3px;
 }
+
+.layer-group-badge {
+  margin-left: auto;
+  font-size: 10px;
+  color: #3b82f6;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.canvas-toast {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 110;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 18, 22, 0.94);
+  color: #f4f4f5;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}

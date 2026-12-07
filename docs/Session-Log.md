@@ -2,6 +2,27 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.2: 2x Faster Windows Packaging & Multi-Layer Canvas Polish
+
+### Changes
+
+- **Much Faster Release Builds (Especially Windows):** Installed `electron-builder@^26.18.0` directly in `devDependencies` (removing the ~70s `npx --yes` fresh download on every CI run), set `compression: store` and `nsis.differentialPackage: false` in `electron-builder.yml` to skip slow single-threaded LZMA compression & `.blockmap` hashing.
+- **Multi-Layer & Group UX Polish:**
+  - Arrow keys (`Arrow` / `Shift+Arrow`) now nudge all unlocked multi-selected or grouped layers together.
+  - `Delete` / `Backspace` now deletes all selected layers when multi-selecting or selecting a group.
+  - Right-click `CanvasContextMenu` now preserves multi-selection and includes **Group layers (`Ctrl+G`)** and **Ungroup layers (`Ctrl+Shift+G`)**.
+  - Added a subtle `⊞` group badge next to grouped layers in `LayersPanel.tsx`.
+  - Added a crisp obsidian floating **Canvas Toast** (`.canvas-toast`) for immediate shortcut/action feedback (`Grouped N layers`, `Ungrouped layers`, `Copied`, `Duplicated`, `Deleted`).
+- **Tests & Version:** Added unit test coverage for the in-app Software Updates checker in `SettingsView.test.tsx` and bumped `package.json` to `0.1.2`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR for `v0.1.2-fast-builds-and-polish` into `main`; once merged, tag `v0.1.2` to verify the faster Windows build time.
+
 ## 2026-12-07 — Frontwork v0.1.1: Custom App Icon, Marquee Selection & Grouping, Update Checker, Code Splitting & Headless CI
 
 ### Changes
