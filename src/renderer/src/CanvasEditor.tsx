@@ -11,6 +11,8 @@ import type { ChangeSetSummary, DevServerLogEntry, SelectedLiveElement, VisualPa
 import {
   createDefaultDocument,
   createDefaultPage,
+  defaultCanvasPreferences,
+  defaultExportPreferences,
   normalizeCanvasDocument,
   resolveColorToken,
   resolveScaleToken,
@@ -20,7 +22,9 @@ import {
   type CanvasElement,
   type CanvasFrame,
   type CanvasPage,
+  type CanvasPreferences,
   type ColorToken,
+  type ExportPreferences,
   type LibraryComponent,
   type RecoverySnapshot,
   type ScaleToken,
@@ -79,11 +83,11 @@ type PreviewSource = 'design' | 'website'
 const storageKey = 'frontwork.canvas.v1'
 const defaultDevelopmentCommand = 'npm run dev'
 
-function loadDevelopmentCommand(key: string) {
+function loadDevelopmentCommand(key: string, fallback = defaultDevelopmentCommand) {
   try {
-    return window.localStorage.getItem(key) ?? defaultDevelopmentCommand
+    return window.localStorage.getItem(key) ?? fallback
   } catch {
-    return defaultDevelopmentCommand
+    return fallback
   }
 }
 
@@ -135,8 +139,11 @@ type CanvasEditorProps = {
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
   astryxTheme?: AstryxThemeId
+  canvasPrefs?: CanvasPreferences
+  exportDefaults?: ExportPreferences
   aiConfig?: AiRequestConfig
   animateCursors?: boolean
+  defaultUseAstryx?: boolean
   openAiPromptSignal?: number
   onComponentInserted?: () => void
   onTemplateInserted?: () => void
@@ -154,8 +161,11 @@ function CanvasEditor({
   spacingTokens,
   radiusTokens,
   astryxTheme = 'neutral',
+  canvasPrefs,
+  exportDefaults,
   aiConfig,
   animateCursors = true,
+  defaultUseAstryx = true,
   openAiPromptSignal = 0,
   onComponentInserted,
   onTemplateInserted,
@@ -163,6 +173,10 @@ function CanvasEditor({
   onSaveComponent,
   onOpenSettings
 }: CanvasEditorProps = {}) {
+  const resolvedCanvasPrefs: CanvasPreferences = { ...defaultCanvasPreferences, ...(canvasPrefs ?? {}) }
+  const resolvedExportDefaults: ExportPreferences = { ...defaultExportPreferences, ...(exportDefaults ?? {}) }
+  const gridSize = resolvedCanvasPrefs.gridSize
+
   const storageProjectId = projectId ?? 'scratch'
   const documentStorageKey = projectId ? `frontwork.project.${projectId}.canvas.v1` : storageKey
   const websitePreviewStorageKey = projectId ? `frontwork.project.${projectId}.preview-url.v1` : 'frontwork.preview.url.v1'
@@ -181,9 +195,9 @@ function CanvasEditor({
     const firstFrame = getActivePage(initialDoc).frames[0]
     return firstFrame ? { type: 'frame', id: firstFrame.id } : null
   })
-  const [zoom, setZoom] = useState(0.8)
-  const [showGrid, setShowGrid] = useState(true)
-  const [snapToGrid, setSnapToGrid] = useState(false)
+  const [zoom, setZoom] = useState(resolvedCanvasPrefs.defaultZoom)
+  const [showGrid, setShowGrid] = useState(resolvedCanvasPrefs.showGrid)
+  const [snapToGrid, setSnapToGrid] = useState(resolvedCanvasPrefs.snapToGrid)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const [spacePressed, setSpacePressed] = useState(false)
@@ -210,7 +224,7 @@ function CanvasEditor({
   const [diffModalOpen, setDiffModalOpen] = useState(false)
   const [applyingDiff, setApplyingDiff] = useState(false)
   const [diffFeedback, setDiffFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
-  const [developmentServerCommand, setDevelopmentServerCommand] = useState(() => loadDevelopmentCommand(developmentCommandStorageKey))
+  const [developmentServerCommand, setDevelopmentServerCommand] = useState(() => loadDevelopmentCommand(developmentCommandStorageKey, resolvedExportDefaults.defaultDevCommand))
   const [developmentProject, setDevelopmentProject] = useState<DevelopmentProject | null>(null)
   const [developmentServerStatus, setDevelopmentServerStatus] = useState<DevelopmentServerStatus>({ state: 'idle', message: '' })
   const [choosingProject, setChoosingProject] = useState(false)
@@ -345,10 +359,10 @@ function CanvasEditor({
       } else {
         setSaveStatus(localOk ? 'saved' : 'error')
       }
-    }, 350)
+    }, resolvedCanvasPrefs.autosaveDelayMs)
 
     return () => window.clearTimeout(timeout)
-  }, [document, documentStorageKey, storageProjectId])
+  }, [document, documentStorageKey, storageProjectId, resolvedCanvasPrefs.autosaveDelayMs])
 
   // Flush document on unmount.
   useEffect(() => () => {
@@ -479,13 +493,18 @@ function CanvasEditor({
 
   function addFrame() {
     const x = Math.max(80, ...frames.map((frame) => frame.x + frame.width + 120))
+    const presetDims = resolvedCanvasPrefs.defaultFramePreset === 'mobile'
+      ? { width: 390, height: 844 }
+      : resolvedCanvasPrefs.defaultFramePreset === 'tablet'
+        ? { width: 768, height: 1024 }
+        : { width: 760, height: 540 }
     const frame: CanvasFrame = {
       id: createId('frame'),
       name: `Frame ${frames.length + 1}`,
       x,
       y: 120,
-      width: 760,
-      height: 540,
+      width: presetDims.width,
+      height: presetDims.height,
       background: '#ffffff'
     }
     updateActivePage((page) => ({ ...page, frames: [...page.frames, frame] }))
@@ -784,7 +803,7 @@ function CanvasEditor({
     const dy = (event.clientY - drag.pointerY) / zoom
 
     if (drag.mode === 'move') {
-      const snapVal = (v: number) => snapToGrid ? Math.round(v / 8) * 8 : Math.round(v)
+      const snapVal = (v: number) => snapToGrid ? Math.round(v / gridSize) * gridSize : Math.round(v)
       const rawX = Math.max(0, snapVal(drag.originX + dx))
       const rawY = Math.max(0, snapVal(drag.originY + dy))
       if (drag.type === 'frame') {
@@ -1337,10 +1356,10 @@ function CanvasEditor({
             type="button"
             className="canvas-action-button"
             aria-pressed={snapToGrid}
-            title="Snap layers to 8px grid"
+            title={`Snap layers to ${gridSize}px grid`}
             onClick={() => setSnapToGrid((s) => !s)}
           >
-            <span aria-hidden="true">⊞</span> 8px
+            <span aria-hidden="true">⊞</span> {gridSize}px
           </button>
           <button
             className="canvas-action-button"
@@ -1844,6 +1863,7 @@ function CanvasEditor({
                 providerLabel={providerLabel}
                 activeFrameName={selectedFrame?.name}
                 recentPrompts={recentPrompts}
+                defaultUseAstryx={defaultUseAstryx}
                 onSubmit={(prompt, options) => void handleGenerateCanvas(prompt, options)}
                 onClose={() => setAiPromptOpen(false)}
                 onOpenSettings={onOpenSettings}
@@ -1923,6 +1943,7 @@ function CanvasEditor({
           spacingTokens={spacingTokens}
           radiusTokens={radiusTokens}
           astryxTheme={astryxTheme}
+          defaultFormat={resolvedExportDefaults.defaultFormat}
           onClose={() => setExportOpen(false)}
         />
       )}

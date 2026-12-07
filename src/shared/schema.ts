@@ -78,13 +78,32 @@ export type AssistantSettings = {
   endpointUrl: string
   model: string
   animateCursors?: boolean
+  defaultUseAstryx?: boolean
+}
+
+export type CanvasPreferences = {
+  showGrid: boolean
+  snapToGrid: boolean
+  gridSize: 4 | 8 | 16
+  defaultZoom: number
+  autosaveDelayMs: number
+  defaultFramePreset: 'desktop' | 'tablet' | 'mobile'
+}
+
+export type ExportPreferences = {
+  defaultFormat: 'react-tailwind' | 'astryx-react' | 'nextjs' | 'html-css'
+  defaultDevCommand: string
 }
 
 export type WorkspaceSettings = {
   workspaceName: string
   theme: 'system' | 'light' | 'dark'
   astryxTheme?: AstryxThemeId
+  uiDensity?: 'comfortable' | 'compact'
+  defaultSidebarCollapsed?: boolean
   confirmDelete: boolean
+  canvas?: CanvasPreferences
+  exportDefaults?: ExportPreferences
   assistant?: AssistantSettings
 }
 
@@ -189,10 +208,29 @@ export type RecoverySnapshot = {
 export const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,120}$/
 export const SAFE_ASSET_FILENAME_PATTERN = /^[a-zA-Z0-9._-]{1,160}$/
 
+export const defaultCanvasPreferences: CanvasPreferences = {
+  showGrid: true,
+  snapToGrid: false,
+  gridSize: 8,
+  defaultZoom: 0.8,
+  autosaveDelayMs: 350,
+  defaultFramePreset: 'desktop'
+}
+
+export const defaultExportPreferences: ExportPreferences = {
+  defaultFormat: 'react-tailwind',
+  defaultDevCommand: 'npm run dev'
+}
+
 export const defaultSettings: WorkspaceSettings = {
   workspaceName: 'Personal workspace',
   theme: 'system',
-  confirmDelete: true
+  astryxTheme: 'neutral',
+  uiDensity: 'comfortable',
+  defaultSidebarCollapsed: false,
+  confirmDelete: true,
+  canvas: defaultCanvasPreferences,
+  exportDefaults: defaultExportPreferences
 }
 
 export const defaultComponents: LibraryComponent[] = [
@@ -377,9 +415,43 @@ export function normalizeSettings(saved: unknown): WorkspaceSettings {
         provider,
         endpointUrl: typeof rawAssistant.endpointUrl === 'string' ? rawAssistant.endpointUrl.trim() : '',
         model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : '',
-        animateCursors: typeof rawAssistant.animateCursors === 'boolean' ? rawAssistant.animateCursors : true
+        animateCursors: typeof rawAssistant.animateCursors === 'boolean' ? rawAssistant.animateCursors : true,
+        defaultUseAstryx: typeof rawAssistant.defaultUseAstryx === 'boolean' ? rawAssistant.defaultUseAstryx : true
       }
     : undefined
+
+  const rawCanvas = isRecord(saved.canvas) ? saved.canvas : null
+  const gridSize = rawCanvas?.gridSize === 4 || rawCanvas?.gridSize === 8 || rawCanvas?.gridSize === 16 ? rawCanvas.gridSize : 8
+  const defaultZoom = typeof rawCanvas?.defaultZoom === 'number' && rawCanvas.defaultZoom >= 0.3 && rawCanvas.defaultZoom <= 2
+    ? rawCanvas.defaultZoom
+    : defaultCanvasPreferences.defaultZoom
+  const autosaveDelayMs = typeof rawCanvas?.autosaveDelayMs === 'number' && rawCanvas.autosaveDelayMs >= 200 && rawCanvas.autosaveDelayMs <= 5000
+    ? rawCanvas.autosaveDelayMs
+    : defaultCanvasPreferences.autosaveDelayMs
+  const defaultFramePreset = rawCanvas?.defaultFramePreset === 'tablet' || rawCanvas?.defaultFramePreset === 'mobile'
+    ? rawCanvas.defaultFramePreset
+    : 'desktop'
+  const canvas: CanvasPreferences = {
+    showGrid: typeof rawCanvas?.showGrid === 'boolean' ? rawCanvas.showGrid : defaultCanvasPreferences.showGrid,
+    snapToGrid: typeof rawCanvas?.snapToGrid === 'boolean' ? rawCanvas.snapToGrid : defaultCanvasPreferences.snapToGrid,
+    gridSize,
+    defaultZoom,
+    autosaveDelayMs,
+    defaultFramePreset
+  }
+
+  const rawExport = isRecord(saved.exportDefaults) ? saved.exportDefaults : null
+  const validFormats = ['react-tailwind', 'astryx-react', 'nextjs', 'html-css'] as const
+  const defaultFormat = typeof rawExport?.defaultFormat === 'string' && (validFormats as readonly string[]).includes(rawExport.defaultFormat)
+    ? (rawExport.defaultFormat as ExportPreferences['defaultFormat'])
+    : defaultExportPreferences.defaultFormat
+  const exportDefaults: ExportPreferences = {
+    defaultFormat,
+    defaultDevCommand: typeof rawExport?.defaultDevCommand === 'string' && rawExport.defaultDevCommand.trim()
+      ? rawExport.defaultDevCommand.trim()
+      : defaultExportPreferences.defaultDevCommand
+  }
+
   const validAstryxThemes: AstryxThemeId[] = ['neutral', 'matcha', 'butter', 'chocolate', 'stone', 'gothic', 'y2k']
   const astryxTheme: AstryxThemeId = typeof saved.astryxTheme === 'string' && validAstryxThemes.includes(saved.astryxTheme as AstryxThemeId)
     ? (saved.astryxTheme as AstryxThemeId)
@@ -388,7 +460,11 @@ export function normalizeSettings(saved: unknown): WorkspaceSettings {
     workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
     theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
     astryxTheme,
+    uiDensity: saved.uiDensity === 'compact' ? 'compact' : 'comfortable',
+    defaultSidebarCollapsed: typeof saved.defaultSidebarCollapsed === 'boolean' ? saved.defaultSidebarCollapsed : false,
     confirmDelete: typeof saved.confirmDelete === 'boolean' ? saved.confirmDelete : defaultSettings.confirmDelete,
+    canvas,
+    exportDefaults,
     ...(assistant ? { assistant } : {})
   }
 }

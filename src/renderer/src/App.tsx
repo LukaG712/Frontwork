@@ -8,7 +8,8 @@ import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
 import CanvasEditor from './CanvasEditor'
 import { CommandPalette, type CommandItem } from './components/CommandPalette'
-import { LibrariesView, ProjectsView, SettingsView } from './WorkspaceViews'
+import { SettingsView } from './components/SettingsView'
+import { LibrariesView, ProjectsView } from './WorkspaceViews'
 import {
   createWorkspaceId,
   hydrateWorkspaceFromDisk,
@@ -49,7 +50,7 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [pendingComponent, setPendingComponent] = useState<LibraryComponent | null>(null)
   const [pendingTemplate, setPendingTemplate] = useState<AstryxPageTemplate | null>(null)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => Boolean(loadWorkspaceSettings().defaultSidebarCollapsed))
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [openAiPromptSignal, setOpenAiPromptSignal] = useState(0)
 
@@ -87,6 +88,10 @@ function App() {
     saveWorkspaceSettings(settings)
     syncWorkspaceToDisk(projects, settings)
   }, [settings])
+
+  useEffect(() => {
+    document.documentElement.dataset.density = settings.uiDensity ?? 'comfortable'
+  }, [settings.uiDensity])
 
   useEffect(() => {
     const applyTheme = () => {
@@ -456,7 +461,7 @@ function App() {
 
             <div className="topbar-actions">
               <Badge label={`Astryx · ${activeAstryxMeta.name}`} variant="neutral" />
-              <span className="release-badge">v0.8 STUDIO</span>
+              <span className="release-badge">v0.9 STUDIO</span>
               <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
             </div>
           </header>
@@ -473,8 +478,11 @@ function App() {
               spacingTokens={spacingTokens}
               radiusTokens={radiusTokens}
               astryxTheme={activeAstryxTheme}
+              canvasPrefs={settings.canvas}
+              exportDefaults={settings.exportDefaults}
               aiConfig={aiConfig}
               animateCursors={animateCursors}
+              defaultUseAstryx={settings.assistant?.defaultUseAstryx ?? true}
               openAiPromptSignal={openAiPromptSignal}
               onComponentInserted={() => setPendingComponent(null)}
               onTemplateInserted={() => setPendingTemplate(null)}

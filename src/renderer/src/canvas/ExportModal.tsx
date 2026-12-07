@@ -19,6 +19,7 @@ type ExportModalProps = {
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
   astryxTheme?: AstryxThemeId
+  defaultFormat?: ExportTab
   onClose: () => void
 }
 
@@ -30,9 +31,10 @@ export function ExportModal({
   spacingTokens = [],
   radiusTokens = [],
   astryxTheme = 'neutral',
+  defaultFormat = 'react-tailwind',
   onClose
 }: ExportModalProps) {
-  const [tab, setTab] = useState<ExportTab>('react-tailwind')
+  const [tab, setTab] = useState<ExportTab>(defaultFormat)
   const [copied, setCopied] = useState(false)
 
   const code = useMemo(() => {

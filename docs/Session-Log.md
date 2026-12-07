@@ -2,6 +2,23 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.9.0: Categorized Pro Settings Suite
+
+### Changes
+
+- Extended `WorkspaceSettings` in `src/shared/schema.ts` with `uiDensity` (`comfortable` / `compact`), `defaultSidebarCollapsed`, `canvas` (`showGrid`, `snapToGrid`, `gridSize`, `defaultZoom`, `autosaveDelayMs`, `defaultFramePreset`), `exportDefaults` (`defaultFormat`, `defaultDevCommand`), and `assistant.defaultUseAstryx`.
+- Created dedicated `src/renderer/src/components/SettingsView.tsx` (+ unit tests `SettingsView.test.tsx`) organized into 5 pro studio tabs: **General**, **Canvas & Editor**, **AI & Agents**, **Export & Dev**, and **Shortcuts & Data** (including searchable keyboard shortcuts table, Export/Import settings JSON excluding keychain secrets, and Reset to defaults).
+- Wired every setting directly into live behavior across `App.tsx`, `CanvasEditor.tsx`, `ExportModal.tsx`, `AiPromptBar.tsx`, and `styles.css` (`data-density="compact"`).
+- Bumped `package.json` to `0.9.0`.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR for `v0.9-pro-settings`, merge to `main`, and tag `v0.9.0` for multi-OS release installers.
+
 ## 2026-12-07 — Frontwork v0.8.0: Live Astryx Rendering, Page Templates, Pro Canvas Ergonomics & Smarter AI Studio
 
 ### Changes

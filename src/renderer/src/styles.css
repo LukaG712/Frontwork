@@ -1480,3 +1480,132 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   border-color: #343340;
   background: #22212b;
 }
+
+
+/* ============================================================================
+   Frontwork v0.9.0 — Categorized Pro Settings & Compact Studio Density
+   ============================================================================ */
+
+.settings-shell {
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.settings-nav {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid #eceaf3;
+  border-radius: 12px;
+  background: #ffffff;
+  position: sticky;
+  top: 20px;
+}
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b6a77;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+.settings-nav-item:hover {
+  background: #f6f4fc;
+  color: #343340;
+}
+.settings-nav-item.is-active {
+  background: #f0ecff;
+  color: #5b47d6;
+  font-weight: 600;
+}
+.settings-shortcut-search {
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid #e4e2ee;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 12px;
+}
+.shortcut-table {
+  display: grid;
+  gap: 6px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 11px;
+  border: 1px solid #eeecf5;
+  border-radius: 8px;
+  background: #faf9fd;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* Compact Studio Density Mode */
+:root[data-density='compact'] .topbar {
+  height: 42px;
+}
+:root[data-density='compact'] .canvas-editor {
+  height: calc(100vh - 42px);
+}
+:root[data-density='compact'] .canvas-toolbar {
+  padding: 6px 12px;
+}
+:root[data-density='compact'] .canvas-inspector-fields {
+  gap: 8px;
+  padding: 10px;
+}
+:root[data-density='compact'] .nav-item {
+  padding: 7px 10px;
+}
+
+@media (max-width: 860px) {
+  .settings-shell {
+    grid-template-columns: 1fr;
+  }
+  .settings-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .settings-nav-item {
+    width: auto;
+  }
+}
+
+:root[data-theme='dark'] .settings-nav {
+  border-color: #343340;
+  background: #22212b;
+}
+:root[data-theme='dark'] .settings-nav-item {
+  color: #a9a7b8;
+}
+:root[data-theme='dark'] .settings-nav-item:hover {
+  background: #2b2938;
+  color: #f0eff7;
+}
+:root[data-theme='dark'] .settings-nav-item.is-active {
+  background: #312c4d;
+  color: #d7d0ff;
+}
+:root[data-theme='dark'] .settings-shortcut-search {
+  border-color: #3a3848;
+  background: #1d1c26;
+  color: #f0eff7;
+}
+:root[data-theme='dark'] .shortcut-row {
+  border-color: #333240;
+  background: #1d1c26;
+}
