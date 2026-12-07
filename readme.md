@@ -108,7 +108,7 @@ Every kit below can be previewed on **[frontwork-page.vercel.app](https://frontw
 |---|---|
 | **Desktop Shell** | [Electron](https://www.electronjs.org/) · `electron-vite` · `electron-builder` · OS `safeStorage` |
 | **Renderer & UI** | [React 19](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Meta Astryx (`@astryxdesign/core`)](https://astryx.atmeta.com/) |
-| **Showcase Website** | [`@ui-sdk/react`](https://ui-sdk.dev/) · React 19 · Vite ([`lukag711/Frontwork-page`](https://github.com/lukag711/Frontwork-page) submodule at `website/`) |
+| **Showcase Website** | [`@ui-sdk/react`](https://ui-sdk.dev/) · React 19 · Vite ([`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page) submodule at `website/`) |
 | **Live Code & AI** | `@babel/parser` · `magic-string` · `tailwind-merge` · `diff` · OpenRouter / OpenAI / Anthropic · stdio MCP |
 | **Testing & CI** | [Vitest](https://vitest.dev/) · Testing Library · GitHub Actions (Windows, Linux & macOS) |
 
@@ -120,4 +120,4 @@ Every kit below can be previewed on **[frontwork-page.vercel.app](https://frontw
 - `src/mcp/` — Stdio Model Context Protocol server (`out/main/mcp.js`)
 - `kits/` — Live GitHub UI Kit Registry (`registry.json`) and `.frontwork-kit.json` packs
 - `skills/frontwork/` — Official `SKILL.md` for coding agents
-- `website/` — Git submodule pointing to [`lukag711/Frontwork-page`](https://github.com/lukag711/Frontwork-page)
+- `website/` — Git submodule pointing to [`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page)
