@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AI_PROVIDER_PRESETS, type AiProviderId, type AiRequestConfig, type AiThemeResult } from '../../shared/aiTypes'
+import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import CanvasEditor from './CanvasEditor'
+import { CommandPalette, type CommandItem } from './components/CommandPalette'
 import { LibrariesView, ProjectsView, SettingsView } from './WorkspaceViews'
 import {
   createWorkspaceId,
@@ -30,7 +33,6 @@ const navigation: { label: View; icon: string }[] = [
   { label: 'Libraries', icon: '◫' }
 ]
 
-
 function App() {
   const [activeView, setActiveView] = useState<View>('Home')
   const [projects, setProjects] = useState(loadProjects)
@@ -41,7 +43,23 @@ function App() {
   const [settings, setSettings] = useState(loadWorkspaceSettings)
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [pendingComponent, setPendingComponent] = useState<LibraryComponent | null>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [openAiPromptSignal, setOpenAiPromptSignal] = useState(0)
+
   const activeProject = projects.find((project) => project.id === activeProjectId)
+
+  const aiConfig: AiRequestConfig = useMemo(() => {
+    const provider: AiProviderId = settings.assistant?.provider ?? 'openrouter'
+    const preset = AI_PROVIDER_PRESETS[provider]
+    return {
+      provider,
+      baseUrl: settings.assistant?.endpointUrl || preset.defaultBaseUrl,
+      model: settings.assistant?.model || preset.defaultModel
+    }
+  }, [settings.assistant])
+
+  const animateCursors = settings.assistant?.animateCursors ?? true
 
   useEffect(() => {
     let active = true
@@ -72,6 +90,23 @@ function App() {
     mediaQuery?.addEventListener?.('change', applyTheme)
     return () => mediaQuery?.removeEventListener?.('change', applyTheme)
   }, [settings.theme])
+
+  useEffect(() => {
+    function handleGlobalShortcut(event: KeyboardEvent) {
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+        return
+      }
+      if (mod && event.key === '\\') {
+        event.preventDefault()
+        setSidebarCollapsed((collapsed) => !collapsed)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalShortcut)
+    return () => window.removeEventListener('keydown', handleGlobalShortcut)
+  }, [])
 
   function updateProjects(next: Project[]) {
     setProjects(next)
@@ -166,38 +201,156 @@ function App() {
     syncLibrariesToDisk(components, nextColors, nextSpacing, nextRadius)
   }
 
+  function applyAiTheme(theme: AiThemeResult) {
+    const newColors: ColorToken[] = theme.colorTokens.map((t) => ({
+      id: createWorkspaceId('token'),
+      name: `${theme.name} · ${t.name}`,
+      value: t.value
+    }))
+    const newRadii = theme.radiusTokens.map((t) => ({
+      id: createWorkspaceId('radius'),
+      name: `${theme.name} · ${t.name}`,
+      value: t.value
+    }))
+    const nextColors = [...newColors, ...tokens]
+    const nextRadius = [...newRadii, ...radiusTokens]
+    setTokens(nextColors)
+    setRadiusTokens(nextRadius)
+    saveColorTokens(nextColors)
+    syncLibrariesToDisk(components, nextColors, spacingTokens, nextRadius)
+  }
+
   function insertComponent(component: LibraryComponent) {
     setPendingComponent(component)
     setActiveView('Canvas')
   }
 
+  const commands: CommandItem[] = useMemo(() => [
+    {
+      id: 'ai-generate',
+      label: 'Ask AI to generate canvas',
+      group: 'AI',
+      shortcut: 'Ctrl+J',
+      keywords: 'prompt design layout agents',
+      onRun: () => {
+        setActiveView('Canvas')
+        setOpenAiPromptSignal((n) => n + 1)
+      }
+    },
+    {
+      id: 'ai-theme',
+      label: 'Generate AI theme & color tokens',
+      group: 'AI',
+      keywords: 'palette brand colors',
+      onRun: () => setActiveView('Libraries')
+    },
+    {
+      id: 'ai-settings',
+      label: 'Configure AI Providers (OpenRouter, OpenAI, Claude)',
+      group: 'AI',
+      keywords: 'api key model provider',
+      onRun: () => setActiveView('Settings')
+    },
+    {
+      id: 'nav-canvas',
+      label: 'Open Canvas editor',
+      group: 'Navigate',
+      onRun: () => setActiveView('Canvas')
+    },
+    {
+      id: 'nav-home',
+      label: 'Go to Home',
+      group: 'Navigate',
+      onRun: () => setActiveView('Home')
+    },
+    {
+      id: 'nav-projects',
+      label: 'Browse Projects',
+      group: 'Navigate',
+      onRun: () => setActiveView('Projects')
+    },
+    {
+      id: 'nav-libraries',
+      label: 'Open Libraries & Tokens',
+      group: 'Navigate',
+      onRun: () => setActiveView('Libraries')
+    },
+    {
+      id: 'nav-settings',
+      label: 'Open Settings',
+      group: 'Navigate',
+      onRun: () => setActiveView('Settings')
+    },
+    {
+      id: 'ws-new-project',
+      label: 'Create new project',
+      group: 'Workspace',
+      onRun: () => createProject()
+    },
+    {
+      id: 'ws-toggle-sidebar',
+      label: sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+      group: 'Workspace',
+      shortcut: 'Ctrl+\\',
+      onRun: () => setSidebarCollapsed((c) => !c)
+    },
+    {
+      id: 'ws-theme-toggle',
+      label: settings.theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme',
+      group: 'Workspace',
+      keywords: 'appearance dark light mode',
+      onRun: () => setSettings((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
+    },
+    ...BUILTIN_UI_LIBRARY.map((item) => ({
+      id: `uikit-${item.id}`,
+      label: `Insert ${item.name}`,
+      group: `UI Kit · ${item.category}`,
+      keywords: `${item.type} ${item.category} component`,
+      onRun: () => insertComponent(item)
+    }))
+  ], [sidebarCollapsed, settings.theme, projects, components, tokens, spacingTokens, radiusTokens])
+
   const workspaceInitial = settings.workspaceName.trim().slice(0, 1).toUpperCase() || 'P'
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
-        <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
-          <span className="brand-mark">f</span>
-          <span className="brand-name">frontwork</span>
-        </button>
-
-        <div className="workspace-switcher">
-          <span className="workspace-avatar">{workspaceInitial}</span>
-          <span className="workspace-name">{settings.workspaceName || 'Personal workspace'}</span>
-          <span className="switcher-chevron">⌄</span>
+        <div className="sidebar-brand-row">
+          <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
+            <span className="brand-mark">f</span>
+            {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
+          </button>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+            onClick={() => setSidebarCollapsed((c) => !c)}
+          >
+            {sidebarCollapsed ? '»' : '«'}
+          </button>
         </div>
 
-        <div className="sidebar-label">WORKSPACE</div>
+        {!sidebarCollapsed && (
+          <div className="workspace-switcher">
+            <span className="workspace-avatar">{workspaceInitial}</span>
+            <span className="workspace-name">{settings.workspaceName || 'Personal workspace'}</span>
+            <span className="switcher-chevron">⌄</span>
+          </div>
+        )}
+
+        {!sidebarCollapsed && <div className="sidebar-label">WORKSPACE</div>}
         <nav className="navigation" aria-label="Main navigation">
           {navigation.map(({ label, icon }) => (
             <button
               className={`nav-item${activeView === label ? ' active' : ''}`}
               key={label}
+              title={label}
               onClick={() => setActiveView(label)}
               aria-current={activeView === label ? 'page' : undefined}
             >
               <span className="nav-icon" aria-hidden="true">{icon}</span>
-              {label}
+              {!sidebarCollapsed && <span>{label}</span>}
             </button>
           ))}
         </nav>
@@ -205,25 +358,52 @@ function App() {
         <div className="sidebar-bottom">
           <button
             className={`nav-item${activeView === 'Settings' ? ' active' : ''}`}
+            title="Settings"
             onClick={() => setActiveView('Settings')}
             aria-current={activeView === 'Settings' ? 'page' : undefined}
           >
             <span className="nav-icon" aria-hidden="true">⚙</span>
-            Settings
+            {!sidebarCollapsed && <span>Settings</span>}
           </button>
-          <div className="local-status">
-            <span className="status-dot" />
-            <span>Local-first workspace</span>
-          </div>
-          <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
+          {!sidebarCollapsed && (
+            <>
+              <div className="local-status">
+                <span className="status-dot" />
+                <span>Local-first workspace</span>
+              </div>
+              <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
+            </>
+          )}
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><span>{settings.workspaceName || 'Workspace'}</span><span className="breadcrumb-divider">/</span>{activeView}{activeProject && activeView === 'Canvas' && <><span className="breadcrumb-divider">/</span>{activeProject.name}</>}</div>
+          <div className="breadcrumb">
+            <span>{settings.workspaceName || 'Workspace'}</span>
+            <span className="breadcrumb-divider">/</span>
+            {activeView}
+            {activeProject && activeView === 'Canvas' && (
+              <>
+                <span className="breadcrumb-divider">/</span>
+                {activeProject.name}
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="topbar-command-trigger"
+            aria-label="Open command palette"
+            onClick={() => setPaletteOpen(true)}
+          >
+            <span aria-hidden="true">⌕</span>
+            <span>Search commands, UI kit, AI…</span>
+            <kbd className="command-kbd">Ctrl+K</kbd>
+          </button>
+
           <div className="topbar-actions">
-            <span className="release-badge">EARLY ACCESS</span>
+            <span className="release-badge">v0.6 STUDIO</span>
             <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
           </div>
         </header>
@@ -238,9 +418,13 @@ function App() {
             colorTokens={tokens}
             spacingTokens={spacingTokens}
             radiusTokens={radiusTokens}
+            aiConfig={aiConfig}
+            animateCursors={animateCursors}
+            openAiPromptSignal={openAiPromptSignal}
             onComponentInserted={() => setPendingComponent(null)}
             onTitleChange={activeProject ? (title) => renameProject(activeProject.id, title) : undefined}
             onSaveComponent={saveComponent}
+            onOpenSettings={() => setActiveView('Settings')}
           />
         ) : activeView === 'Projects' ? (
           <ProjectsView
@@ -256,18 +440,23 @@ function App() {
             tokens={tokens}
             spacingTokens={spacingTokens}
             radiusTokens={radiusTokens}
+            aiConfig={aiConfig}
             onCreateComponent={createComponent}
             onDeleteComponent={(component) => updateComponents(components.filter((item) => item.id !== component.id))}
             onInsertComponent={insertComponent}
             onCreateToken={createToken}
             onUpdateToken={updateTokenValue}
             onImportW3cTokens={importW3cTokens}
+            onApplyAiTheme={applyAiTheme}
             onDeleteToken={(token) => updateTokens(tokens.filter((item) => item.id !== token.id))}
+            onOpenSettings={() => setActiveView('Settings')}
           />
         ) : (
           <SettingsView settings={settings} onChange={setSettings} />
         )}
       </main>
+
+      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
     </div>
   )
 }

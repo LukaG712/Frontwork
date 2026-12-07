@@ -1,0 +1,364 @@
+import {
+  AI_PROVIDER_PRESETS,
+  type AiCanvasPlan,
+  type AiCodePatchContext,
+  type AiCritiqueResult,
+  type AiFrameSnapshot,
+  type AiGeneratedElement,
+  type AiRequestConfig,
+  type AiResult,
+  type AiThemeResult
+} from '../../shared/aiTypes'
+import { parseAssistantProposal, type AssistantProposal } from '../../shared/assistantProposals'
+
+export type FetchLike = typeof fetch
+
+/**
+ * Extracts a JSON object from an LLM text response (handling optional ```json fences).
+ */
+export function extractJsonObject(rawText: string): unknown {
+  const trimmed = rawText.trim()
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const candidate = fenced ? fenced[1].trim() : trimmed
+  const firstBrace = candidate.indexOf('{')
+  const lastBrace = candidate.lastIndexOf('}')
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace < firstBrace) {
+    throw new Error('Model response did not contain a JSON object.')
+  }
+  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as unknown
+}
+
+async function callProvider(
+  config: AiRequestConfig,
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  fetchImpl: FetchLike = fetch
+): Promise<string> {
+  const preset = AI_PROVIDER_PRESETS[config.provider]
+  const baseUrl = (config.baseUrl?.trim() || preset.defaultBaseUrl).replace(/\/+$/, '')
+  const model = config.model.trim() || preset.defaultModel
+
+  if (!apiKey.trim()) {
+    throw new Error(`No API key saved for ${preset.label}. Add your key in Settings → AI Providers.`)
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 45_000)
+
+  try {
+    if (config.provider === 'anthropic') {
+      const response = await fetchImpl(`${baseUrl}/messages`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 2048,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userPrompt }]
+        })
+      })
+
+      if (!response.ok) {
+        const body = await response.text().catch(() => '')
+        throw new Error(`Anthropic API error (${response.status}): ${body.slice(0, 200)}`)
+      }
+      const json = await response.json() as { content?: { type?: string; text?: string }[] }
+      const text = json.content?.find((block) => block.type === 'text')?.text
+      if (!text) throw new Error('Empty response from Anthropic.')
+      return text
+    }
+
+    // OpenAI & OpenRouter share the OpenAI Chat Completions format
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      authorization: `Bearer ${apiKey}`
+    }
+    if (config.provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://github.com/LukaG712/Frontwork'
+      headers['X-Title'] = 'Frontwork'
+    }
+
+    const response = await fetchImpl(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      })
+    })
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      throw new Error(`${preset.label} API error (${response.status}): ${body.slice(0, 200)}`)
+    }
+    const json = await response.json() as { choices?: { message?: { content?: string } }[] }
+    const text = json.choices?.[0]?.message?.content
+    if (!text) throw new Error(`Empty response from ${preset.label}.`)
+    return text
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+function sanitizeHex(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value.trim()) ? value.trim() : fallback
+}
+
+function clampNum(value: unknown, fallback: number, min: number, max: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(max, Math.max(min, value)))
+    : fallback
+}
+
+export async function testAiConnection(
+  config: AiRequestConfig,
+  apiKey: string,
+  fetchImpl: FetchLike = fetch
+): Promise<AiResult<{ message: string }>> {
+  try {
+    const reply = await callProvider(
+      config,
+      apiKey,
+      'Reply with valid JSON: {"status":"ok"}',
+      'Ping',
+      fetchImpl
+    )
+    extractJsonObject(reply)
+    return { ok: true, data: { message: `Connected to ${AI_PROVIDER_PRESETS[config.provider].label} (${config.model || AI_PROVIDER_PRESETS[config.provider].defaultModel}).` } }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Connection failed.' }
+  }
+}
+
+export async function generateCanvasWithAi(
+  config: AiRequestConfig,
+  apiKey: string,
+  prompt: string,
+  fetchImpl: FetchLike = fetch
+): Promise<AiResult<AiCanvasPlan>> {
+  const systemPrompt = `You are a senior UI/UX designer inside Frontwork.
+Return ONLY valid JSON matching this schema:
+{
+  "frameName": "Short Frame Title",
+  "width": 760,
+  "height": 560,
+  "background": "#ffffff",
+  "elements": [
+    {
+      "type": "rectangle" | "text" | "button",
+      "name": "Layer Name",
+      "x": 40,
+      "y": 40,
+      "width": 240,
+      "height": 48,
+      "text": "Visible text (empty for rectangle)",
+      "color": "#24232b",
+      "background": "#6f5be8" or "transparent",
+      "fontSize": 24,
+      "fontWeight": "400" | "500" | "600" | "700",
+      "borderRadius": 8
+    }
+  ]
+}
+Place rectangles (cards/panels) BEFORE the text and buttons on top of them so z-order layers cleanly. Create 5 to 12 well-spaced, visually polished elements that fit inside the frame bounds without overlapping text.`
+
+  try {
+    const raw = await callProvider(config, apiKey, systemPrompt, `Design request: ${prompt}`, fetchImpl)
+    const parsed = extractJsonObject(raw) as Record<string, unknown>
+    const rawElements = Array.isArray(parsed.elements) ? parsed.elements : []
+    const elements: AiGeneratedElement[] = rawElements
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .slice(0, 20)
+      .map((item, idx) => {
+        const type = item.type === 'text' || item.type === 'button' || item.type === 'rectangle' ? item.type : 'rectangle'
+        const weight = item.fontWeight === '400' || item.fontWeight === '500' || item.fontWeight === '600' || item.fontWeight === '700'
+          ? item.fontWeight
+          : (type === 'button' ? '600' : '400')
+        return {
+          type,
+          name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : `${type} ${idx + 1}`,
+          x: clampNum(item.x, 40, 0, 1400),
+          y: clampNum(item.y, 40 + idx * 48, 0, 1400),
+          width: clampNum(item.width, type === 'button' ? 160 : 260, 24, 1400),
+          height: clampNum(item.height, type === 'button' ? 44 : type === 'text' ? 44 : 140, 20, 900),
+          text: typeof item.text === 'string' ? item.text : (type === 'rectangle' ? '' : 'Label'),
+          color: sanitizeHex(item.color, type === 'button' ? '#ffffff' : '#24232b'),
+          background: type === 'text' ? 'transparent' : sanitizeHex(item.background, type === 'button' ? '#6f5be8' : '#f3f1fa'),
+          fontSize: clampNum(item.fontSize, type === 'button' ? 13 : 16, 10, 72),
+          fontWeight: weight,
+          borderRadius: clampNum(item.borderRadius, type === 'button' ? 8 : 10, 0, 9999)
+        }
+      })
+
+    if (elements.length === 0) {
+      return { ok: false, error: 'AI returned no canvas elements. Try a more specific prompt.' }
+    }
+
+    return {
+      ok: true,
+      data: {
+        frameName: typeof parsed.frameName === 'string' && parsed.frameName.trim() ? parsed.frameName.trim() : 'AI Design',
+        width: clampNum(parsed.width, 760, 320, 1440),
+        height: clampNum(parsed.height, 560, 320, 1200),
+        background: sanitizeHex(parsed.background, '#ffffff'),
+        elements
+      }
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Canvas generation failed.' }
+  }
+}
+
+export async function critiqueFrameWithAi(
+  config: AiRequestConfig,
+  apiKey: string,
+  snapshot: AiFrameSnapshot,
+  fetchImpl: FetchLike = fetch
+): Promise<AiResult<AiCritiqueResult>> {
+  const systemPrompt = `You are a product design critic inside Frontwork.
+Analyze the provided frame and elements for visual hierarchy, spacing, contrast, and copy clarity.
+Return ONLY valid JSON:
+{
+  "score": 82,
+  "summary": "Brief 1-sentence assessment",
+  "suggestions": [
+    {
+      "title": "Short improvement title",
+      "detail": "Why it helps",
+      "targetElementId": "existing element id from input",
+      "patch": { "color": "#1a1924", "background": "#6f5be8", "fontSize": 28, "borderRadius": 10 }
+    }
+  ]
+}`
+
+  try {
+    const raw = await callProvider(config, apiKey, systemPrompt, JSON.stringify(snapshot), fetchImpl)
+    const parsed = extractJsonObject(raw) as Record<string, unknown>
+    const validIds = new Set(snapshot.elements.map((el) => el.id))
+    const rawSuggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions : []
+    const suggestions = rawSuggestions
+      .filter((s): s is Record<string, unknown> => Boolean(s) && typeof s === 'object')
+      .slice(0, 6)
+      .map((s) => ({
+        title: typeof s.title === 'string' ? s.title : 'Visual polish',
+        detail: typeof s.detail === 'string' ? s.detail : '',
+        targetElementId: typeof s.targetElementId === 'string' && validIds.has(s.targetElementId) ? s.targetElementId : undefined,
+        patch: s.patch && typeof s.patch === 'object' ? (s.patch as Record<string, unknown>) : undefined
+      }))
+
+    return {
+      ok: true,
+      data: {
+        score: clampNum(parsed.score, 80, 1, 100),
+        summary: typeof parsed.summary === 'string' ? parsed.summary : 'Design reviewed.',
+        suggestions
+      }
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Design critique failed.' }
+  }
+}
+
+export async function generateThemeWithAi(
+  config: AiRequestConfig,
+  apiKey: string,
+  prompt: string,
+  fetchImpl: FetchLike = fetch
+): Promise<AiResult<AiThemeResult>> {
+  const systemPrompt = `You are a design-systems specialist.
+Return ONLY valid JSON for a cohesive color and radius palette:
+{
+  "name": "Theme Name",
+  "colorTokens": [
+    { "name": "Brand Primary", "value": "#6f5be8" },
+    { "name": "Ink", "value": "#1c1b24" },
+    { "name": "Surface", "value": "#f6f5fb" },
+    { "name": "Accent", "value": "#10b981" }
+  ],
+  "radiusTokens": [
+    { "name": "Radius SM", "value": 6 },
+    { "name": "Radius MD", "value": 10 },
+    { "name": "Radius LG", "value": 16 }
+  ]
+}
+Use 6-digit hex colors only.`
+
+  try {
+    const raw = await callProvider(config, apiKey, systemPrompt, `Theme direction: ${prompt}`, fetchImpl)
+    const parsed = extractJsonObject(raw) as Record<string, unknown>
+    const colorTokens = (Array.isArray(parsed.colorTokens) ? parsed.colorTokens : [])
+      .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object' && typeof t.name === 'string')
+      .map((t) => ({ name: String(t.name).trim(), value: sanitizeHex(t.value, '#6f5be8') }))
+      .slice(0, 8)
+    const radiusTokens = (Array.isArray(parsed.radiusTokens) ? parsed.radiusTokens : [])
+      .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object' && typeof t.name === 'string')
+      .map((t) => ({ name: String(t.name).trim(), value: clampNum(t.value, 8, 0, 32) }))
+      .slice(0, 5)
+
+    if (colorTokens.length === 0) {
+      return { ok: false, error: 'AI returned no valid color tokens.' }
+    }
+    return {
+      ok: true,
+      data: {
+        name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'Generated Theme',
+        colorTokens,
+        radiusTokens
+      }
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Theme generation failed.' }
+  }
+}
+
+export async function proposeCodePatchWithAi(
+  config: AiRequestConfig,
+  apiKey: string,
+  context: AiCodePatchContext,
+  fetchImpl: FetchLike = fetch
+): Promise<AiResult<AssistantProposal>> {
+  const systemPrompt = `You are a frontend Tailwind CSS + React assistant.
+Propose a minimal, surgical visual edit for the selected JSX element.
+Return ONLY valid JSON:
+{
+  "rationale": "Short explanation",
+  "patches": [
+    {
+      "filePath": "${context.filePath}",
+      "line": ${context.line},
+      "column": ${context.column},
+      "classChanges": ["rounded-full", "bg-[#6f5be8]"],
+      "textContent": "Optional new static text (omit if unchanged)"
+    }
+  ]
+}`
+
+  const userPrompt = [
+    `Element: <${context.tagName}> at ${context.filePath}:${context.line}:${context.column}`,
+    `Current className: "${context.className}"`,
+    `Current text: "${context.textContent}"`,
+    context.snippet ? `Source snippet:\n${context.snippet}` : '',
+    `Instruction: ${context.instruction}`
+  ].filter(Boolean).join('\n')
+
+  try {
+    const raw = await callProvider(config, apiKey, systemPrompt, userPrompt, fetchImpl)
+    const parsed = extractJsonObject(raw)
+    const validated = parseAssistantProposal(parsed)
+    if (!validated.ok) return { ok: false, error: validated.error }
+    return { ok: true, data: validated.proposal }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Code patch proposal failed.' }
+  }
+}

@@ -1,4 +1,11 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  AI_PROVIDER_PRESETS,
+  type AiKeyStatus,
+  type AiProviderId,
+  type AiRequestConfig,
+  type AiThemeResult
+} from '../../shared/aiTypes'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
 import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
@@ -46,13 +53,16 @@ type LibrariesViewProps = {
   tokens: ColorToken[]
   spacingTokens?: ScaleToken[]
   radiusTokens?: ScaleToken[]
+  aiConfig?: AiRequestConfig
   onCreateComponent: (name: string) => void
   onDeleteComponent: (component: LibraryComponent) => void
   onInsertComponent: (component: LibraryComponent) => void
   onCreateToken: (name: string, value: string) => void
   onUpdateToken?: (id: string, value: string) => void
   onImportW3cTokens?: (tokens: ImportedTokenSet) => void
+  onApplyAiTheme?: (theme: AiThemeResult) => void
   onDeleteToken: (token: ColorToken) => void
+  onOpenSettings?: () => void
 }
 
 export function LibrariesView({
@@ -60,19 +70,26 @@ export function LibrariesView({
   tokens,
   spacingTokens = [],
   radiusTokens = [],
+  aiConfig,
   onCreateComponent,
   onDeleteComponent,
   onInsertComponent,
   onCreateToken,
   onUpdateToken,
   onImportW3cTokens,
-  onDeleteToken
+  onApplyAiTheme,
+  onDeleteToken,
+  onOpenSettings
 }: LibrariesViewProps) {
   const [componentName, setComponentName] = useState('')
   const [tokenName, setTokenName] = useState('')
   const [tokenValue, setTokenValue] = useState('#6f5be8')
   const [importStatus, setImportStatus] = useState<string>('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
+  const [themePrompt, setThemePrompt] = useState('')
+  const [themeBusy, setThemeBusy] = useState(false)
+  const [themeError, setThemeError] = useState('')
+  const [generatedTheme, setGeneratedTheme] = useState<AiThemeResult | null>(null)
 
   const filteredUiKit = useMemo(
     () => selectedCategory === 'All'
@@ -81,7 +98,7 @@ export function LibrariesView({
     [selectedCategory]
   )
 
-  function createComponent(event: React.FormEvent<HTMLFormElement>) {
+  function createComponent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = componentName.trim()
     if (!name) return
@@ -89,12 +106,37 @@ export function LibrariesView({
     setComponentName('')
   }
 
-  function createToken(event: React.FormEvent<HTMLFormElement>) {
+  function createToken(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = tokenName.trim()
     if (!name) return
     onCreateToken(name, tokenValue)
     setTokenName('')
+  }
+
+  async function handleGenerateTheme(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const prompt = themePrompt.trim()
+    if (!prompt || !aiConfig) return
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setThemeError('AI theme generation requires the Frontwork desktop app.')
+      return
+    }
+    setThemeBusy(true)
+    setThemeError('')
+    try {
+      const result = await aiBridge.generateTheme(aiConfig, prompt)
+      if (!result.ok) {
+        setThemeError(result.error)
+      } else {
+        setGeneratedTheme(result.data)
+      }
+    } catch (error) {
+      setThemeError(error instanceof Error ? error.message : 'Failed to generate theme.')
+    } finally {
+      setThemeBusy(false)
+    }
   }
 
   async function handleTokenFileImport(event: ChangeEvent<HTMLInputElement>) {
@@ -124,6 +166,70 @@ export function LibrariesView({
         )}
       </header>
       {importStatus && <p className="empty-inline" role="status" style={{ marginBottom: 18 }}>{importStatus}</p>}
+
+      {onApplyAiTheme && aiConfig && (
+        <section className="workspace-section ai-theme-section" aria-labelledby="ai-theme-heading">
+          <div className="workspace-section-heading">
+            <div>
+              <h2 id="ai-theme-heading">✦ AI Theme &amp; Token Generator</h2>
+              <p>Describe a brand aesthetic to generate a cohesive palette of color and radius tokens.</p>
+            </div>
+          </div>
+          <form className="inline-create-form" onSubmit={(event) => void handleGenerateTheme(event)}>
+            <label className="page-search">
+              <span aria-hidden="true">✦</span>
+              <input
+                aria-label="AI theme prompt"
+                placeholder="e.g. Warm editorial luxury with deep forest green and ivory"
+                value={themePrompt}
+                disabled={themeBusy}
+                onChange={(event) => setThemePrompt(event.target.value)}
+              />
+            </label>
+            <button className="primary-button" style={{ marginTop: 0 }} type="submit" disabled={themeBusy || !themePrompt.trim()}>
+              {themeBusy ? 'Generating…' : 'Generate theme'}
+            </button>
+          </form>
+          {themeError && (
+            <div className="ai-prompt-error" role="alert" style={{ marginTop: 10 }}>
+              <span>{themeError}</span>
+              {onOpenSettings && (
+                <button type="button" className="icon-text-button" onClick={onOpenSettings}>Open AI Settings</button>
+              )}
+            </div>
+          )}
+          {generatedTheme && (
+            <div className="ai-theme-preview">
+              <div className="ai-theme-preview-header">
+                <strong>{generatedTheme.name}</strong>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  style={{ marginTop: 0 }}
+                  onClick={() => {
+                    onApplyAiTheme(generatedTheme)
+                    setImportStatus(`Applied AI theme “${generatedTheme.name}” (${generatedTheme.colorTokens.length} colors, ${generatedTheme.radiusTokens.length} radii).`)
+                    setGeneratedTheme(null)
+                    setThemePrompt('')
+                  }}
+                >
+                  Apply theme tokens
+                </button>
+              </div>
+              <div className="ai-theme-swatches">
+                {generatedTheme.colorTokens.map((t) => (
+                  <div className="ai-theme-swatch" key={t.name}>
+                    <span className="token-swatch" style={{ backgroundColor: t.value }} />
+                    <span>{t.name}</span>
+                    <code>{t.value}</code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="workspace-section" aria-labelledby="components-heading">
         <div className="workspace-section-heading"><div><h2 id="components-heading">Saved components</h2><p>Add a component to your canvas, or save a selected layer from the canvas inspector.</p></div></div>
         <form className="inline-create-form" onSubmit={createComponent}>
@@ -245,8 +351,95 @@ const MCP_CONFIG_SNIPPET = JSON.stringify({
 }, null, 2)
 
 export function SettingsView({ settings, onChange }: SettingsViewProps) {
-  const assistant = settings.assistant ?? { enabled: false, endpointUrl: 'http://localhost:11434/v1', model: '' }
+  const provider: AiProviderId = settings.assistant?.provider ?? 'openrouter'
+  const preset = AI_PROVIDER_PRESETS[provider]
+  const assistant = {
+    enabled: settings.assistant?.enabled ?? true,
+    provider,
+    endpointUrl: settings.assistant?.endpointUrl || preset.defaultBaseUrl,
+    model: settings.assistant?.model || preset.defaultModel,
+    animateCursors: settings.assistant?.animateCursors ?? true
+  }
+
   const [copiedMcp, setCopiedMcp] = useState(false)
+  const [apiKeyInput, setApiKeyInput] = useState('')
+  const [keyStatus, setKeyStatus] = useState<AiKeyStatus>({ openrouter: false, openai: false, anthropic: false })
+  const [keyMessage, setKeyMessage] = useState('')
+  const [testStatus, setTestStatus] = useState<{ state: 'idle' | 'testing' | 'ok' | 'error'; message: string }>({ state: 'idle', message: '' })
+
+  useEffect(() => {
+    let active = true
+    void window.frontwork?.ai?.getKeyStatus().then((status) => {
+      if (active && status) setKeyStatus(status)
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
+  function updateAssistant(patch: Partial<typeof assistant>) {
+    onChange({
+      ...settings,
+      assistant: { ...assistant, ...patch }
+    })
+  }
+
+  function handleProviderChange(nextProvider: AiProviderId) {
+    const nextPreset = AI_PROVIDER_PRESETS[nextProvider]
+    setApiKeyInput('')
+    setKeyMessage('')
+    setTestStatus({ state: 'idle', message: '' })
+    updateAssistant({
+      provider: nextProvider,
+      endpointUrl: nextPreset.defaultBaseUrl,
+      model: nextPreset.defaultModel
+    })
+  }
+
+  async function handleSaveKey() {
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setKeyMessage('OS-encrypted key storage is available in the desktop app.')
+      return
+    }
+    const result = await aiBridge.setKey(provider, apiKeyInput.trim())
+    if (result.ok) {
+      setApiKeyInput('')
+      setKeyMessage(apiKeyInput.trim() ? `Saved ${preset.label} API key in OS keychain.` : `Cleared ${preset.label} API key.`)
+      const status = await aiBridge.getKeyStatus()
+      setKeyStatus(status)
+    } else {
+      setKeyMessage(result.error ?? 'Could not save API key.')
+    }
+  }
+
+  async function handleClearKey() {
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) return
+    const result = await aiBridge.setKey(provider, '')
+    if (result.ok) {
+      setKeyMessage(`Cleared ${preset.label} API key.`)
+      const status = await aiBridge.getKeyStatus()
+      setKeyStatus(status)
+    }
+  }
+
+  async function handleTestConnection() {
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setTestStatus({ state: 'error', message: 'Connection test requires the desktop app.' })
+      return
+    }
+    setTestStatus({ state: 'testing', message: `Testing ${preset.label}…` })
+    const result = await aiBridge.testConnection({
+      provider,
+      baseUrl: assistant.endpointUrl,
+      model: assistant.model
+    })
+    if (result.ok) {
+      setTestStatus({ state: 'ok', message: result.data.message })
+    } else {
+      setTestStatus({ state: 'error', message: result.error })
+    }
+  }
 
   async function copyMcpConfig() {
     try {
@@ -260,11 +453,104 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
 
   return (
     <div className="page-content app-page">
-      <header className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PREFERENCES</div><h1>Settings</h1><p>Choose how this local workspace looks and behaves.</p></div></header>
+      <header className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PREFERENCES</div><h1>Settings</h1><p>Choose how this local workspace looks, connects to AI providers, and behaves.</p></div></header>
       <section className="settings-card" aria-label="Workspace preferences">
         <div className="settings-group"><div><h2>Workspace</h2><p>This name appears in the navigation sidebar.</p></div><label className="settings-field"><span>Workspace name</span><input value={settings.workspaceName} aria-label="Workspace name" maxLength={60} onChange={(event) => onChange({ ...settings, workspaceName: event.target.value })} /></label></div>
         <div className="settings-group"><div><h2>Appearance</h2><p>Use a light or dark interface, or follow your system setting.</p></div><label className="settings-field"><span>Color theme</span><select aria-label="Color theme" value={settings.theme} onChange={(event) => onChange({ ...settings, theme: event.target.value as WorkspaceSettings['theme'] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
         <div className="settings-group"><div><h2>Project safety</h2><p>Ask before removing a project and its saved canvas.</p></div><label className="settings-checkbox"><input type="checkbox" checked={settings.confirmDelete} aria-label="Confirm before deleting projects" onChange={(event) => onChange({ ...settings, confirmDelete: event.target.checked })} /><span>Confirm before deleting projects</span></label></div>
+
+        <div className="settings-group">
+          <div>
+            <h2>AI Providers (BYOK)</h2>
+            <p>Connect OpenRouter, OpenAI, or Anthropic Claude for AI canvas generation, critique &amp; auto-polish, theme tokens, and diff-gated live code edits. Keys are encrypted via your OS keychain and never stored in project files.</p>
+          </div>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <label className="settings-field">
+              <span>Provider</span>
+              <select
+                aria-label="AI provider"
+                value={provider}
+                onChange={(event) => handleProviderChange(event.target.value as AiProviderId)}
+              >
+                <option value="openrouter">OpenRouter (100+ models)</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic Claude</option>
+              </select>
+            </label>
+
+            <label className="settings-field">
+              <span>Model</span>
+              <input
+                aria-label="AI model"
+                placeholder={preset.defaultModel}
+                value={assistant.model}
+                onChange={(event) => updateAssistant({ model: event.target.value })}
+              />
+            </label>
+
+            <label className="settings-field">
+              <span>Base URL</span>
+              <input
+                aria-label="AI base URL"
+                placeholder={preset.defaultBaseUrl}
+                value={assistant.endpointUrl}
+                onChange={(event) => updateAssistant({ endpointUrl: event.target.value })}
+              />
+            </label>
+
+            <div className="settings-field">
+              <span>
+                API Key {keyStatus[provider] ? <em className="key-saved-badge">Saved in OS keychain</em> : <em className="key-missing-badge">Not set</em>}
+              </span>
+              <div className="settings-key-row">
+                <input
+                  aria-label="AI API key"
+                  type="password"
+                  placeholder={keyStatus[provider] ? '•••••••••••• (enter new key to replace)' : preset.placeholderKey}
+                  value={apiKeyInput}
+                  onChange={(event) => setApiKeyInput(event.target.value)}
+                />
+                <button type="button" className="secondary-button" style={{ marginTop: 0 }} disabled={!apiKeyInput.trim()} onClick={() => void handleSaveKey()}>
+                  Save key
+                </button>
+                {keyStatus[provider] && (
+                  <button type="button" className="icon-text-button" onClick={() => void handleClearKey()}>
+                    Clear
+                  </button>
+                )}
+              </div>
+              {keyMessage && <span className="settings-inline-note" role="status">{keyMessage}</span>}
+            </div>
+
+            <div className="settings-key-row">
+              <button
+                type="button"
+                className="secondary-button"
+                style={{ marginTop: 0 }}
+                disabled={testStatus.state === 'testing'}
+                onClick={() => void handleTestConnection()}
+              >
+                {testStatus.state === 'testing' ? 'Testing…' : 'Test connection'}
+              </button>
+              {testStatus.message && (
+                <span className={`settings-inline-note${testStatus.state === 'error' ? ' is-error' : ''}`} role="status">
+                  {testStatus.message}
+                </span>
+              )}
+            </div>
+
+            <label className="settings-checkbox">
+              <input
+                type="checkbox"
+                checked={assistant.animateCursors}
+                aria-label="Animate multiplayer AI agent cursors"
+                onChange={(event) => updateAssistant({ animateCursors: event.target.checked })}
+              />
+              <span>Animate multiplayer AI agent cursors while generating</span>
+            </label>
+          </div>
+        </div>
+
         <div className="settings-group">
           <div>
             <h2>MCP Server (t3code &amp; coding agents)</h2>
@@ -275,45 +561,6 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
             <button type="button" className="secondary-button" style={{ marginTop: 0, justifySelf: 'start' }} onClick={() => void copyMcpConfig()}>
               {copiedMcp ? 'Copied MCP config!' : 'Copy MCP config for t3code'}
             </button>
-          </div>
-        </div>
-        <div className="settings-group">
-          <div>
-            <h2>Assisted design (Optional)</h2>
-            <p>Off by default. Connect a local or BYOK OpenAI-compatible endpoint to propose visual edits through the same Diff Review gate. Never required for the core editor.</p>
-          </div>
-          <div style={{ display: 'grid', gap: 10 }}>
-            <label className="settings-checkbox">
-              <input
-                type="checkbox"
-                checked={assistant.enabled}
-                aria-label="Enable optional assisted design"
-                onChange={(event) => onChange({ ...settings, assistant: { ...assistant, enabled: event.target.checked } })}
-              />
-              <span>Enable optional assisted design</span>
-            </label>
-            {assistant.enabled && (
-              <>
-                <label className="settings-field">
-                  <span>Endpoint URL (local or custom)</span>
-                  <input
-                    aria-label="Assistant endpoint URL"
-                    placeholder="http://localhost:11434/v1"
-                    value={assistant.endpointUrl}
-                    onChange={(event) => onChange({ ...settings, assistant: { ...assistant, endpointUrl: event.target.value } })}
-                  />
-                </label>
-                <label className="settings-field">
-                  <span>Model name</span>
-                  <input
-                    aria-label="Assistant model name"
-                    placeholder="qwen2.5-coder:7b"
-                    value={assistant.model}
-                    onChange={(event) => onChange({ ...settings, assistant: { ...assistant, model: event.target.value } })}
-                  />
-                </label>
-              </>
-            )}
           </div>
         </div>
         <div className="settings-local-note"><span className="status-dot" /> Preferences and design documents stay on this device.</div>

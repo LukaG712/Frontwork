@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { AiRequestConfig } from '../../../shared/aiTypes'
 import type { SelectedLiveElement, VisualPatchRequest } from '../../../shared/liveEditing'
 import { getFrontworkVitePluginSnippet } from '../../../shared/viteSourcePlugin'
 
@@ -6,8 +7,10 @@ type LiveElementInspectorProps = {
   element: SelectedLiveElement
   staging: boolean
   error?: string
+  aiConfig?: AiRequestConfig
   onStagePatch: (request: VisualPatchRequest) => void
   onClearSelection: () => void
+  onOpenSettings?: () => void
 }
 
 const PADDING_OPTIONS = ['', 'p-0', 'p-2', 'p-4', 'p-6', 'p-8']
@@ -17,8 +20,10 @@ export function LiveElementInspector({
   element,
   staging,
   error,
+  aiConfig,
   onStagePatch,
-  onClearSelection
+  onClearSelection,
+  onOpenSettings
 }: LiveElementInspectorProps) {
   const [textValue, setTextValue] = useState(element.textContent)
   const [bgHex, setBgHex] = useState('#6f5be8')
@@ -30,6 +35,9 @@ export function LiveElementInspector({
   const [extraClasses, setExtraClasses] = useState('')
   const [copiedPlugin, setCopiedPlugin] = useState(false)
   const [snippet, setSnippet] = useState<{ startLine: number; lines: string[] } | null>(null)
+  const [aiInstruction, setAiInstruction] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
 
   useEffect(() => {
     setTextValue(element.textContent)
@@ -81,6 +89,50 @@ export function LiveElementInspector({
     }
   }
 
+  async function handleAskAi(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!element.source || !aiInstruction.trim() || !aiConfig) return
+    const aiBridge = window.frontwork?.ai
+    if (!aiBridge) {
+      setAiError('AI code edits require the Frontwork desktop app.')
+      return
+    }
+    setAiBusy(true)
+    setAiError('')
+    try {
+      const result = await aiBridge.proposeCodePatch(aiConfig, {
+        filePath: element.source.filePath,
+        line: element.source.line,
+        column: element.source.column,
+        tagName: element.tagName,
+        className: element.className,
+        textContent: element.textContent,
+        snippet: snippet ? snippet.lines.join('\n') : undefined,
+        instruction: aiInstruction.trim()
+      })
+      if (!result.ok) {
+        setAiError(result.error)
+      } else {
+        const firstPatch = result.data.patches[0]
+        if (!firstPatch) {
+          setAiError('AI did not return a valid code patch.')
+        } else {
+          setAiInstruction('')
+          onStagePatch({
+            ...firstPatch,
+            filePath: element.source.filePath,
+            line: element.source.line,
+            column: element.source.column
+          })
+        }
+      }
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Failed to propose code edit.')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
   return (
     <aside className="canvas-panel canvas-inspector-panel live-element-inspector" aria-label="Live element properties">
       <div className="canvas-panel-heading">
@@ -109,6 +161,35 @@ export function LiveElementInspector({
               </button>
             </div>
           </div>
+        )}
+
+        {element.source && aiConfig && (
+          <form className="live-ai-box" onSubmit={(event) => void handleAskAi(event)}>
+            <span className="ai-prompt-badge">✦ Ask AI to edit this element</span>
+            <input
+              aria-label="Ask AI to edit live element"
+              placeholder="e.g. Make it a rounded pill with soft shadow"
+              value={aiInstruction}
+              disabled={aiBusy || staging}
+              onChange={(event) => setAiInstruction(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="secondary-button"
+              style={{ marginTop: 0 }}
+              disabled={aiBusy || staging || !aiInstruction.trim()}
+            >
+              {aiBusy ? 'Proposing diff…' : 'Propose AI diff'}
+            </button>
+            {aiError && (
+              <div className="ai-prompt-error" role="alert">
+                <span>{aiError}</span>
+                {onOpenSettings && (
+                  <button type="button" className="icon-text-button" onClick={onOpenSettings}>AI Settings</button>
+                )}
+              </div>
+            )}
+          </form>
         )}
 
         <label className="canvas-field canvas-field-stack">

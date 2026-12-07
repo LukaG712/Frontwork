@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
+import type { AiCodePatchContext, AiFrameSnapshot, AiProviderId, AiRequestConfig } from '../shared/aiTypes'
 import type { DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
 import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
+import { critiqueFrameWithAi, generateCanvasWithAi, generateThemeWithAi, proposeCodePatchWithAi, testAiConnection } from './ai/aiClient'
+import { SecretStore } from './ai/secretStore'
 import { ChangeSetManager } from './codegen/changeSetManager'
 import { FileStorageService } from './storage'
 
@@ -16,6 +19,7 @@ protocol.registerSchemesAsPrivileged([
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
 const MAX_DEV_LOGS = 500
 let storageService: FileStorageService | null = null
+let secretStore: SecretStore | null = null
 const changeSetManager = new ChangeSetManager()
 let selectedProjectDirectory: string | null = null
 let selectedProjectName = ''
@@ -29,6 +33,13 @@ function getStorage(): FileStorageService {
     storageService = new FileStorageService(join(app.getPath('userData'), 'storage'))
   }
   return storageService
+}
+
+function getSecretStore(): SecretStore {
+  if (!secretStore) {
+    secretStore = new SecretStore(join(app.getPath('userData'), 'storage'))
+  }
+  return secretStore
 }
 
 function broadcast(channel: string, payload: unknown) {
@@ -204,6 +215,29 @@ ipcMain.handle('live-code:discard-changeset', () => changeSetManager.discardAll(
 ipcMain.handle('live-code:apply-changeset', () => changeSetManager.applyAll())
 ipcMain.handle('live-code:revert-last-apply', () => changeSetManager.revertLastApply())
 ipcMain.handle('live-code:read-snippet', (_event, filePath: string, line: number) => changeSetManager.readSourceSnippet(filePath, line))
+
+ipcMain.handle('ai:set-key', (_event, provider: AiProviderId, apiKey: string) => getSecretStore().setKey(provider, apiKey))
+ipcMain.handle('ai:get-key-status', () => getSecretStore().getKeyStatus())
+ipcMain.handle('ai:test-connection', async (_event, config: AiRequestConfig) => {
+  const key = (await getSecretStore().getKey(config.provider)) ?? ''
+  return testAiConnection(config, key)
+})
+ipcMain.handle('ai:generate-canvas', async (_event, config: AiRequestConfig, prompt: string) => {
+  const key = (await getSecretStore().getKey(config.provider)) ?? ''
+  return generateCanvasWithAi(config, key, prompt)
+})
+ipcMain.handle('ai:critique-frame', async (_event, config: AiRequestConfig, snapshot: AiFrameSnapshot) => {
+  const key = (await getSecretStore().getKey(config.provider)) ?? ''
+  return critiqueFrameWithAi(config, key, snapshot)
+})
+ipcMain.handle('ai:generate-theme', async (_event, config: AiRequestConfig, prompt: string) => {
+  const key = (await getSecretStore().getKey(config.provider)) ?? ''
+  return generateThemeWithAi(config, key, prompt)
+})
+ipcMain.handle('ai:propose-code-patch', async (_event, config: AiRequestConfig, context: AiCodePatchContext) => {
+  const key = (await getSecretStore().getKey(config.provider)) ?? ''
+  return proposeCodePatchWithAi(config, key, context)
+})
 
 function createWindow() {
   const window = new BrowserWindow({

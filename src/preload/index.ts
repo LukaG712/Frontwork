@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AiCanvasPlan, AiCodePatchContext, AiCritiqueResult, AiFrameSnapshot, AiKeyStatus, AiProviderId, AiRequestConfig, AiResult, AiThemeResult } from '../shared/aiTypes'
+import type { AssistantProposal } from '../shared/assistantProposals'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../shared/developmentServer'
 import type { ApplyResult, ChangeSetSummary, DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
 import type { CanvasDocument, LibraryData, RecoverySnapshot, WorkspaceData } from '../shared/schema'
@@ -19,6 +21,15 @@ contextBridge.exposeInMainWorld('frontwork', {
     const handler = (_event: Electron.IpcRendererEvent, entries: DevServerLogEntry[]) => listener(entries)
     ipcRenderer.on('development-server:logs', handler)
     return () => ipcRenderer.removeListener('development-server:logs', handler)
+  },
+  ai: {
+    setKey: (provider: AiProviderId, apiKey: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ai:set-key', provider, apiKey),
+    getKeyStatus: (): Promise<AiKeyStatus> => ipcRenderer.invoke('ai:get-key-status'),
+    testConnection: (config: AiRequestConfig): Promise<AiResult<{ message: string }>> => ipcRenderer.invoke('ai:test-connection', config),
+    generateCanvas: (config: AiRequestConfig, prompt: string): Promise<AiResult<AiCanvasPlan>> => ipcRenderer.invoke('ai:generate-canvas', config, prompt),
+    critiqueFrame: (config: AiRequestConfig, snapshot: AiFrameSnapshot): Promise<AiResult<AiCritiqueResult>> => ipcRenderer.invoke('ai:critique-frame', config, snapshot),
+    generateTheme: (config: AiRequestConfig, prompt: string): Promise<AiResult<AiThemeResult>> => ipcRenderer.invoke('ai:generate-theme', config, prompt),
+    proposeCodePatch: (config: AiRequestConfig, context: AiCodePatchContext): Promise<AiResult<AssistantProposal>> => ipcRenderer.invoke('ai:propose-code-patch', config, context)
   },
   liveCode: {
     stagePatch: (request: VisualPatchRequest): Promise<{ ok: true; summary: ChangeSetSummary } | { ok: false; error: string }> =>

@@ -315,6 +315,7 @@ describe('CanvasEditor interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Desktop' }))
     await user.click(screen.getByTitle('Add button'))
 
+    await user.click(screen.getByRole('tab', { name: 'Interact' }))
     const linkSelect = screen.getByLabelText('Prototype link') as HTMLSelectElement
     const targetOption = Array.from(linkSelect.options).find((opt) => opt.text.includes('Frame 2'))!
     await user.selectOptions(linkSelect, targetOption.value)
