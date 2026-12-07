@@ -224,7 +224,7 @@ export const defaultExportPreferences: ExportPreferences = {
 
 export const defaultSettings: WorkspaceSettings = {
   workspaceName: 'Personal workspace',
-  theme: 'system',
+  theme: 'dark',
   astryxTheme: 'neutral',
   uiDensity: 'comfortable',
   defaultSidebarCollapsed: false,
@@ -458,7 +458,7 @@ export function normalizeSettings(saved: unknown): WorkspaceSettings {
     : 'neutral'
   return {
     workspaceName: typeof saved.workspaceName === 'string' && saved.workspaceName.trim() ? saved.workspaceName : defaultSettings.workspaceName,
-    theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
+    theme: saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'dark',
     astryxTheme,
     uiDensity: saved.uiDensity === 'compact' ? 'compact' : 'comfortable',
     defaultSidebarCollapsed: typeof saved.defaultSidebarCollapsed === 'boolean' ? saved.defaultSidebarCollapsed : false,

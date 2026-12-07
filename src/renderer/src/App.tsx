@@ -367,6 +367,16 @@ function App() {
   ], [sidebarCollapsed, settings.theme, activeAstryxTheme, projects, components, tokens, spacingTokens, radiusTokens])
 
   const workspaceInitial = settings.workspaceName.trim().slice(0, 1).toUpperCase() || 'P'
+  const isDark = settings.theme === 'dark' || (settings.theme === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
+
+  function formatRelativeAge(ts: number): string {
+    const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000))
+    if (mins < 1) return 'now'
+    if (mins < 60) return `${mins}m`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24) return `${hrs}h`
+    return `${Math.floor(hrs / 24)}d`
+  }
 
   return (
     <Theme theme={getAstryxTheme(activeAstryxTheme)} mode={settings.theme}>
@@ -377,26 +387,42 @@ function App() {
               <span className="brand-mark">f</span>
               {!sidebarCollapsed && <span className="brand-name">frontwork</span>}
             </button>
-            <button
-              type="button"
-              className="sidebar-collapse-btn"
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
-              onClick={() => setSidebarCollapsed((c) => !c)}
-            >
-              {sidebarCollapsed ? '»' : '«'}
-            </button>
+            <div className="sidebar-header-icons">
+              {!sidebarCollapsed && (
+                <button
+                  type="button"
+                  className="sidebar-collapse-btn"
+                  aria-label="Quick search"
+                  title="Search & Commands (Ctrl+K)"
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  ⌕
+                </button>
+              )}
+              <button
+                type="button"
+                className="sidebar-collapse-btn"
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={sidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+              >
+                {sidebarCollapsed ? '»' : '«'}
+              </button>
+            </div>
           </div>
 
           {!sidebarCollapsed && (
-            <div className="workspace-switcher">
-              <span className="workspace-avatar">{workspaceInitial}</span>
-              <span className="workspace-name">{settings.workspaceName || 'Personal workspace'}</span>
-              <span className="switcher-chevron">⌄</span>
-            </div>
+            <button
+              type="button"
+              className="sidebar-new-action"
+              aria-label="Create new project from sidebar"
+              onClick={createProject}
+            >
+              <span aria-hidden="true">＋</span>
+              <span>New Canvas Project</span>
+            </button>
           )}
 
-          {!sidebarCollapsed && <div className="sidebar-label">WORKSPACE</div>}
           <nav className="navigation" aria-label="Main navigation">
             {navigation.map(({ label, icon }) => (
               <button
@@ -412,6 +438,41 @@ function App() {
             ))}
           </nav>
 
+          {!sidebarCollapsed && (
+            <div className="sidebar-projects-block">
+              <div className="sidebar-section-row">
+                <span className="sidebar-label">PROJECTS</span>
+                <button
+                  type="button"
+                  className="sidebar-mini-plus"
+                  aria-label="Add project"
+                  title="New project"
+                  onClick={createProject}
+                >
+                  +
+                </button>
+              </div>
+              {projects.length > 0 ? (
+                <div className="sidebar-project-list">
+                  {projects.slice(0, 6).map((project) => (
+                    <button
+                      key={project.id}
+                      type="button"
+                      className={`sidebar-project-item${activeProjectId === project.id && activeView === 'Canvas' ? ' is-active' : ''}`}
+                      onClick={() => openProject(project)}
+                      title={project.name}
+                    >
+                      <span className="sidebar-project-name">{project.name}</span>
+                      <span className="sidebar-project-age">{formatRelativeAge(project.updatedAt)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="sidebar-projects-empty">No projects yet</p>
+              )}
+            </div>
+          )}
+
           <div className="sidebar-bottom">
             <button
               className={`nav-item${activeView === 'Settings' ? ' active' : ''}`}
@@ -422,15 +483,6 @@ function App() {
               <span className="nav-icon" aria-hidden="true">⚙</span>
               {!sidebarCollapsed && <span>Settings</span>}
             </button>
-            {!sidebarCollapsed && (
-              <>
-                <div className="local-status">
-                  <span className="status-dot" />
-                  <span>Local-first workspace</span>
-                </div>
-                <div className="platform-label">Desktop · {window.frontwork?.platform ?? 'local'}</div>
-              </>
-            )}
           </div>
         </aside>
 
@@ -461,13 +513,31 @@ function App() {
 
             <div className="topbar-actions">
               <Badge label={`Astryx · ${activeAstryxMeta.name}`} variant="neutral" />
-              <span className="release-badge">v0.9 STUDIO</span>
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                onClick={() => setSettings((s) => ({ ...s, theme: isDark ? 'light' : 'dark' }))}
+              >
+                {isDark ? '☀' : '☾'}
+              </button>
               <button className="avatar-button" aria-label="Open settings" onClick={() => setActiveView('Settings')}>{workspaceInitial}</button>
             </div>
           </header>
 
           {activeView === 'Home' ? (
-            <HomeView onNavigate={setActiveView} projects={projects} onOpenProject={openProject} />
+            <HomeView
+              onNavigate={setActiveView}
+              projects={projects}
+              onOpenProject={openProject}
+              onStartAi={() => {
+                setActiveView('Canvas')
+                setOpenAiPromptSignal((n) => n + 1)
+              }}
+              providerLabel={AI_PROVIDER_PRESETS[aiConfig.provider]?.label ?? 'AI'}
+              activeAstryxName={activeAstryxMeta.name}
+            />
           ) : activeView === 'Canvas' ? (
             <CanvasEditor
               projectId={activeProject?.id}
@@ -530,25 +600,43 @@ function App() {
   )
 }
 
-function HomeView({ onNavigate, projects, onOpenProject }: { onNavigate: (view: View) => void; projects: Project[]; onOpenProject: (project: Project) => void }) {
+function HomeView({
+  onNavigate,
+  projects,
+  onOpenProject,
+  onStartAi,
+  providerLabel,
+  activeAstryxName
+}: {
+  onNavigate: (view: View) => void
+  projects: Project[]
+  onOpenProject: (project: Project) => void
+  onStartAi: () => void
+  providerLabel: string
+  activeAstryxName: string
+}) {
   return (
     <div className="page-content home-content">
-      <section className="welcome-card">
+      <section className="welcome-card studio-launchpad">
         <div className="welcome-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> YOUR CREATIVE WORKSPACE</div>
-          <h1>Good ideas deserve<br />a space to take shape.</h1>
-          <p>Design, explore, and build thoughtful interfaces — all in one place.</p>
-          <button className="primary-button" onClick={() => onNavigate('Canvas')}>
-            <span aria-hidden="true">＋</span> Start with a canvas <span className="button-arrow" aria-hidden="true">↗</span>
-          </button>
-        </div>
-        <div className="welcome-art" aria-hidden="true">
-          <div className="art-orbit orbit-one" />
-          <div className="art-orbit orbit-two" />
-          <div className="art-card art-card-back"><span /><span /><span /></div>
-          <div className="art-card art-card-front"><div className="art-card-top"><i /><i /><i /></div><div className="art-card-shape" /><div className="art-card-lines"><i /><i /></div></div>
-          <div className="art-sparkle sparkle-one">✳</div>
-          <div className="art-sparkle sparkle-two">✦</div>
+          <div className="eyebrow"><span className="eyebrow-line" /> FRONTWORK STUDIO · LOCAL-FIRST</div>
+          <h1>Design, preview, and ship<br />interfaces at full speed.</h1>
+          <p>Visual canvas, Meta Astryx components, live code inspection, and multi-agent AI cursors — in one obsidian workspace.</p>
+          <div className="launchpad-composer" onClick={onStartAi} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onStartAi() }}>
+            <span className="launchpad-composer-text">Describe a screen or component for AI agents to build…</span>
+            <div className="launchpad-composer-footer">
+              <span className="launchpad-meta-pill">✦ {providerLabel} · Astryx {activeAstryxName}</span>
+              <span className="launchpad-send-circle" aria-hidden="true">→</span>
+            </div>
+          </div>
+          <div className="launchpad-actions">
+            <button className="primary-button" onClick={() => onNavigate('Canvas')}>
+              <span aria-hidden="true">＋</span> Start with a canvas <span className="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button className="secondary-button" style={{ marginTop: 0 }} onClick={() => onNavigate('Libraries')}>
+              Browse Astryx &amp; Templates
+            </button>
+          </div>
         </div>
       </section>
 
@@ -573,7 +661,7 @@ function HomeView({ onNavigate, projects, onOpenProject }: { onNavigate: (view: 
           </button>
           <button className="start-card" onClick={() => onNavigate('Libraries')}>
             <span className="start-icon library-icon">◫</span>
-            <span className="start-card-copy"><strong>UI library</strong><small>Collect patterns you want to reuse</small></span>
+            <span className="start-card-copy"><strong>UI library</strong><small>Astryx themes, templates &amp; tokens</small></span>
             <span className="card-arrow">↗</span>
           </button>
         </div>

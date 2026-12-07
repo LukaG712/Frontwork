@@ -2,10 +2,11 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
-## 2026-12-07 — Frontwork v0.9.0: Categorized Pro Settings Suite
+## 2026-12-07 — Frontwork v0.9.0: Categorized Pro Settings Suite & Antigravity Obsidian UI
 
 ### Changes
 
+- **Antigravity-Inspired Obsidian Studio UI:** Redesigned dark mode into a true-black stage (`#09090b`) with matte obsidian panels (`#111114`), elevated cards (`#16161a`), crisp `1px` hairlines, and electric-blue (`#3b82f6`) primary accents (now the default theme, with a 1-click Light/Dark toggle in the topbar). Added a `+ New Canvas Project` pill and live **Projects** quick-jump list with relative timestamps (`now`, `5m`, `2d`) in the sidebar, plus an Antigravity-style Home Launchpad composer.
 - Extended `WorkspaceSettings` in `src/shared/schema.ts` with `uiDensity` (`comfortable` / `compact`), `defaultSidebarCollapsed`, `canvas` (`showGrid`, `snapToGrid`, `gridSize`, `defaultZoom`, `autosaveDelayMs`, `defaultFramePreset`), `exportDefaults` (`defaultFormat`, `defaultDevCommand`), and `assistant.defaultUseAstryx`.
 - Created dedicated `src/renderer/src/components/SettingsView.tsx` (+ unit tests `SettingsView.test.tsx`) organized into 5 pro studio tabs: **General**, **Canvas & Editor**, **AI & Agents**, **Export & Dev**, and **Shortcuts & Data** (including searchable keyboard shortcuts table, Export/Import settings JSON excluding keychain secrets, and Reset to defaults).
 - Wired every setting directly into live behavior across `App.tsx`, `CanvasEditor.tsx`, `ExportModal.tsx`, `AiPromptBar.tsx`, and `styles.css` (`data-density="compact"`).
