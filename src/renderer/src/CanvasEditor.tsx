@@ -41,6 +41,7 @@ import { AgentCursorLayer } from './canvas/AgentCursorLayer'
 import { AiPromptBar, type AiPromptOptions } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { AstryxElementRenderer } from './canvas/AstryxElementRenderer'
+import { CanvasContextMenu, type ContextMenuAction } from './canvas/CanvasContextMenu'
 import { ExportModal } from './canvas/ExportModal'
 import { computeResizedBounds, computeSnapPosition, RESIZE_HANDLES, type Rect, type ResizeHandle, type SnapGuide } from './canvas/geometry'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, replacePresent, undoHistory, type HistoryState } from './canvas/history'
@@ -242,6 +243,9 @@ function CanvasEditor({
   const [critiqueError, setCritiqueError] = useState('')
   const choreographyTimersRef = useRef<number[]>([])
   const clipboardRef = useRef<CanvasElement | null>(null)
+  const [editingElementId, setEditingElementId] = useState<string | null>(null)
+  const [editingText, setEditingText] = useState('')
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; title: string; actions: ContextMenuAction[] } | null>(null)
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const document = history.present
@@ -1542,8 +1546,10 @@ function CanvasEditor({
                             fontWeight: element.fontWeight,
                             textAlign: element.textAlign,
                             borderRadius: resolvedRadius,
+                            border: element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
                             boxShadow: getShadowCss(element.shadow),
                             backgroundColor: element.type === 'text' ? 'transparent' : resolvedFill,
+                            backgroundImage: element.type !== 'text' && element.gradient ? element.gradient : undefined,
                             cursor: element.linkFrameId ? 'pointer' : undefined
                           }
                           const handlePrototypeClick = element.linkFrameId
@@ -1749,18 +1755,101 @@ function CanvasEditor({
                                 fontWeight: element.fontWeight,
                                 textAlign: element.textAlign,
                                 borderRadius: resolvedRadius,
+                                border: !element.astryxComponent && element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
                                 boxShadow: element.astryxComponent ? undefined : getShadowCss(element.shadow),
-                                backgroundColor: element.astryxComponent ? 'transparent' : resolvedFill
+                                backgroundColor: element.astryxComponent ? 'transparent' : resolvedFill,
+                                backgroundImage: !element.astryxComponent && element.type !== 'text' && element.gradient ? element.gradient : undefined
                               }}
                               role="button"
                               tabIndex={0}
                               aria-label={`${element.name}, select and drag`}
-                              onPointerDown={(event) => startMoveDrag(event, { type: 'element', id: element.id }, element.x, element.y)}
+                              onPointerDown={(event) => {
+                                if (editingElementId === element.id) return
+                                startMoveDrag(event, { type: 'element', id: element.id }, element.x, element.y)
+                              }}
+                              onDoubleClick={(event) => {
+                                if (element.locked || element.type === 'rectangle' || element.type === 'image') return
+                                event.stopPropagation()
+                                select({ type: 'element', id: element.id })
+                                setEditingElementId(element.id)
+                                setEditingText(element.text)
+                              }}
+                              onContextMenu={(event) => {
+                                event.preventDefault()
+                                event.stopPropagation()
+                                select({ type: 'element', id: element.id })
+                                setContextMenu({
+                                  x: event.clientX,
+                                  y: event.clientY,
+                                  title: element.name,
+                                  actions: [
+                                    { id: 'dup', label: 'Duplicate', shortcut: 'Ctrl+D', onRun: () => {
+                                      const copy: CanvasElement = { ...element, id: createId(element.type), name: `${element.name} copy`, x: element.x + 20, y: element.y + 20 }
+                                      updateActivePage((page) => ({ ...page, elements: [...page.elements, copy] }))
+                                      select({ type: 'element', id: copy.id })
+                                    } },
+                                    { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', onRun: () => { clipboardRef.current = { ...element } } },
+                                    { id: 'fwd', label: 'Bring forward', shortcut: ']', onRun: () => moveElementOrder(element.id, 'up') },
+                                    { id: 'back', label: 'Send backward', shortcut: '[', onRun: () => moveElementOrder(element.id, 'down') },
+                                    { id: 'lock', label: element.locked ? 'Unlock layer' : 'Lock layer', onRun: () => updateElement(element.id, { locked: !element.locked }) },
+                                    { id: 'hide', label: 'Hide layer', onRun: () => updateElement(element.id, { visible: false }) },
+                                    { id: 'ai', label: '✦ Ask AI to refine frame', shortcut: 'Ctrl+J', onRun: () => setAiPromptOpen(true) },
+                                    ...(onSaveComponent ? [{
+                                      id: 'save-lib',
+                                      label: 'Save to Library',
+                                      onRun: () => onSaveComponent({
+                                        name: element.name,
+                                        type: element.type,
+                                        text: element.text,
+                                        width: element.width,
+                                        height: element.height,
+                                        color: resolvedColor,
+                                        background: resolvedFill,
+                                        imageUrl: element.imageUrl,
+                                        imageFit: element.imageFit,
+                                        fontSize: element.fontSize,
+                                        fontWeight: element.fontWeight,
+                                        borderRadius: element.borderRadius,
+                                        astryxComponent: element.astryxComponent,
+                                        astryxVariant: element.astryxVariant
+                                      })
+                                    }] : []),
+                                    { id: 'del', label: 'Delete layer', shortcut: 'Del', danger: true, onRun: () => {
+                                      updateActivePage((page) => ({ ...page, elements: page.elements.filter((item) => item.id !== element.id) }))
+                                      select({ type: 'frame', id: frame.id })
+                                    } }
+                                  ]
+                                })
+                              }}
                               onKeyDown={(event) => {
+                                if (editingElementId === element.id) return
                                 if (event.key === 'Enter' || event.key === ' ') select({ type: 'element', id: element.id })
                               }}
                             >
-                              {element.astryxComponent ? (
+                              {editingElementId === element.id ? (
+                                <input
+                                  aria-label={`Inline edit ${element.name}`}
+                                  className="canvas-inline-editor"
+                                  autoFocus
+                                  value={editingText}
+                                  onPointerDown={(event) => event.stopPropagation()}
+                                  onChange={(event) => setEditingText(event.target.value)}
+                                  onBlur={() => {
+                                    updateElement(element.id, { text: editingText })
+                                    setEditingElementId(null)
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                      event.preventDefault()
+                                      updateElement(element.id, { text: editingText })
+                                      setEditingElementId(null)
+                                    } else if (event.key === 'Escape') {
+                                      event.preventDefault()
+                                      setEditingElementId(null)
+                                    }
+                                  }}
+                                />
+                              ) : element.astryxComponent ? (
                                 <AstryxElementRenderer element={element} />
                               ) : element.type === 'image' ? (
                                 element.imageUrl ? (
@@ -1957,6 +2046,16 @@ function CanvasEditor({
           onDiscard={() => void handleDiscardDiffs()}
           onRevert={() => void handleRevertLastApply()}
           onClose={() => setDiffModalOpen(false)}
+        />
+      )}
+
+      {contextMenu && (
+        <CanvasContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          title={contextMenu.title}
+          actions={contextMenu.actions}
+          onClose={() => setContextMenu(null)}
         />
       )}
     </section>

@@ -16,7 +16,7 @@ import {
   type AstryxPageTemplate
 } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
-import type { AstryxThemeId } from '../../shared/schema'
+import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
 import type { ColorToken, LibraryComponent, Project, ScaleToken, WorkspaceSettings } from './workspace'
 
@@ -25,19 +25,47 @@ type ProjectsViewProps = {
   onCreate: () => void
   onOpen: (project: Project) => void
   onRename: (id: string, name: string) => void
+  onDuplicate?: (project: Project) => void
+  onImportProjectJson?: (name: string, doc: CanvasDocument) => void
   onDelete: (project: Project) => void
 }
 
-export function ProjectsView({ projects, onCreate, onOpen, onRename, onDelete }: ProjectsViewProps) {
+export function ProjectsView({ projects, onCreate, onOpen, onRename, onDuplicate, onImportProjectJson, onDelete }: ProjectsViewProps) {
   const [query, setQuery] = useState('')
+  const [importError, setImportError] = useState('')
   const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.trim().toLowerCase())), [projects, query])
+
+  async function handleImportJson(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !onImportProjectJson) return
+    try {
+      const text = await file.text()
+      const parsed: unknown = JSON.parse(text)
+      const fallbackName = file.name.replace(/\.frontwork\.json$|\.json$/i, '') || 'Imported project'
+      const normalized = normalizeCanvasDocument(parsed, fallbackName)
+      setImportError('')
+      onImportProjectJson(normalized.title || fallbackName, normalized)
+    } catch {
+      setImportError('Could not import file: invalid .frontwork.json document.')
+    }
+  }
 
   return (
     <div className="page-content app-page">
       <header className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR WORK</div><h1>Projects</h1><p>Keep your designs together and pick up where you left off.</p></div>
-        <button className="primary-button page-primary-button" onClick={onCreate}><span aria-hidden="true">＋</span> New project</button>
+        <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR WORK</div><h1>Projects</h1><p>Keep your designs together, clone starting points, or import portable .frontwork.json files.</p></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {onImportProjectJson && (
+            <label className="secondary-button" style={{ marginTop: 0, cursor: 'pointer' }}>
+              Import .frontwork.json
+              <input type="file" accept=".json,.frontwork.json" className="sr-only" onChange={(event) => void handleImportJson(event)} />
+            </label>
+          )}
+          <button className="primary-button page-primary-button" style={{ marginTop: 0 }} onClick={onCreate}><span aria-hidden="true">＋</span> New project</button>
+        </div>
       </header>
+      {importError && <p className="website-preview-error" role="alert" style={{ marginBottom: 14 }}>{importError}</p>}
       <label className="page-search"><span aria-hidden="true">⌕</span><input aria-label="Search projects" placeholder="Search projects" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       {visibleProjects.length > 0 ? (
         <div className="project-grid">
@@ -46,7 +74,12 @@ export function ProjectsView({ projects, onCreate, onOpen, onRename, onDelete }:
               <button className="project-preview" onClick={() => onOpen(project)} aria-label={`Preview project ${project.name}`}><span className="project-preview-frame"><i /><i /><i /></span><span className="project-preview-open">Open project ↗</span></button>
               <div className="project-card-details">
                 <label className="project-name-label"><span className="sr-only">Rename {project.name}</span><input aria-label={`Rename ${project.name}`} value={project.name} onChange={(event) => onRename(project.id, event.target.value)} /></label>
-                <div className="project-card-actions"><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span><button aria-label={`Open ${project.name}`} onClick={() => onOpen(project)}>Open</button><button className="danger-text-button" aria-label={`Delete ${project.name}`} onClick={() => onDelete(project)}>Delete</button></div>
+                <div className="project-card-actions">
+                  <span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span>
+                  <button aria-label={`Open ${project.name}`} onClick={() => onOpen(project)}>Open</button>
+                  {onDuplicate && <button aria-label={`Duplicate ${project.name}`} onClick={() => onDuplicate(project)}>Duplicate</button>}
+                  <button className="danger-text-button" aria-label={`Delete ${project.name}`} onClick={() => onDelete(project)}>Delete</button>
+                </div>
               </div>
             </article>
           ))}

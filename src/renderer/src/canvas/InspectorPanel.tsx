@@ -453,14 +453,53 @@ export function InspectorPanel({
               )}
 
               {selectedElement.type !== 'text' && (
-                <label className="canvas-field canvas-color-field">
-                  <span>Fill</span>
-                  <input
-                    type="color"
-                    value={resolvedElementFill === 'transparent' ? '#ffffff' : resolvedElementFill}
-                    onChange={(event) => onUpdateElement(selectedElement.id, { background: event.target.value, fillTokenId: undefined })}
-                  />
-                </label>
+                <>
+                  <label className="canvas-field canvas-color-field">
+                    <span>Fill</span>
+                    <input
+                      type="color"
+                      value={resolvedElementFill === 'transparent' ? '#ffffff' : resolvedElementFill}
+                      onChange={(event) => onUpdateElement(selectedElement.id, { background: event.target.value, fillTokenId: undefined, gradient: undefined })}
+                    />
+                  </label>
+                  <label className="canvas-field">
+                    <span>Gradient fill</span>
+                    <select
+                      aria-label="Gradient fill"
+                      value={selectedElement.gradient ?? ''}
+                      onChange={(event) => onUpdateElement(selectedElement.id, { gradient: event.target.value || undefined })}
+                    >
+                      <option value="">None (Solid)</option>
+                      <option value="linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)">Ocean Electric</option>
+                      <option value="linear-gradient(135deg, #18181b 0%, #27272a 100%)">Obsidian Matte</option>
+                      <option value="linear-gradient(135deg, #6f5be8 0%, #ec4899 100%)">Violet Sunset</option>
+                      <option value="linear-gradient(135deg, #10b981 0%, #06b6d4 100%)">Emerald Cyan</option>
+                      <option value="linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)">Warm Amber</option>
+                    </select>
+                  </label>
+                  <div className="canvas-field-grid">
+                    <label className="canvas-field">
+                      <span>Border (px)</span>
+                      <input
+                        aria-label="Border width"
+                        type="number"
+                        min="0"
+                        max="20"
+                        value={selectedElement.borderWidth ?? 0}
+                        onChange={(event) => updateDimension(event.target.value, (borderWidth) => onUpdateElement(selectedElement.id, { borderWidth }), true)}
+                      />
+                    </label>
+                    <label className="canvas-field canvas-color-field">
+                      <span>Border</span>
+                      <input
+                        aria-label="Border color"
+                        type="color"
+                        value={selectedElement.borderColor ?? '#3f3f46'}
+                        onChange={(event) => onUpdateElement(selectedElement.id, { borderColor: event.target.value, borderWidth: selectedElement.borderWidth || 1 })}
+                      />
+                    </label>
+                  </div>
+                </>
               )}
 
               <button className="canvas-save-component" onClick={onDuplicateSelection}>Duplicate layer</button>

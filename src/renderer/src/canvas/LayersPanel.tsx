@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CanvasElement, CanvasFrame, CanvasPage } from '../../../shared/schema'
 
 export type Selection = { type: 'frame' | 'element'; id: string }
@@ -40,6 +41,9 @@ export function LayersPanel({
   onToggleElementLock,
   onMoveElementOrder
 }: LayersPanelProps) {
+  const [layerQuery, setLayerQuery] = useState('')
+  const normalizedQuery = layerQuery.trim().toLowerCase()
+
   return (
     <aside className="canvas-panel canvas-layers-panel" aria-label="Layers">
       <div className="canvas-pages-section">
@@ -77,9 +81,26 @@ export function LayersPanel({
         <span>Layers</span>
         <button aria-label="Add frame" onClick={onAddFrame}>＋</button>
       </div>
+      <div className="layer-search-wrap">
+        <input
+          aria-label="Filter layers"
+          className="layer-search-input"
+          placeholder="Filter layers…"
+          value={layerQuery}
+          onChange={(event) => setLayerQuery(event.target.value)}
+        />
+      </div>
       <div className="canvas-layer-list">
         {frames.map((frame) => {
-          const frameElements = elements.filter((element) => element.frameId === frame.id)
+          const allFrameElements = elements.filter((element) => element.frameId === frame.id)
+          const frameElements = normalizedQuery
+            ? allFrameElements.filter((el) =>
+                `${el.name} ${el.type} ${el.astryxComponent ?? ''} ${el.text}`.toLowerCase().includes(normalizedQuery)
+              )
+            : allFrameElements
+          if (normalizedQuery && !frame.name.toLowerCase().includes(normalizedQuery) && frameElements.length === 0) {
+            return null
+          }
           return (
             <div className="canvas-layer-group" key={frame.id}>
               <button

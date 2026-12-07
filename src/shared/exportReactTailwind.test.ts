@@ -140,3 +140,20 @@ describe('exportFrameToAstryxReact', () => {
     expect(code).toContain('<Button label="Save changes" variant="primary" />')
   })
 })
+
+describe('exportFrameToSvg', () => {
+  it('exports a valid SVG vector representation of a canvas frame', async () => {
+    const { exportFrameToSvg } = await import('./exportReactTailwind')
+    const svg = exportFrameToSvg(
+      { id: 'f1', name: 'Card', x: 0, y: 0, width: 400, height: 240, background: '#111114' },
+      [
+        { id: 'e1', frameId: 'f1', type: 'rectangle', name: 'Panel', x: 20, y: 20, width: 360, height: 200, text: '', color: '#ffffff', background: '#16161a', borderRadius: 12, borderWidth: 1, borderColor: '#27272a' },
+        { id: 'e2', frameId: 'f1', type: 'button', name: 'CTA', x: 40, y: 140, width: 140, height: 40, text: 'Launch', color: '#ffffff', background: '#3b82f6', borderRadius: 8 }
+      ]
+    )
+    expect(svg).toContain('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"')
+    expect(svg).toContain('fill="#111114"')
+    expect(svg).toContain('stroke="#27272a" stroke-width="1"')
+    expect(svg).toContain('>Launch</text>')
+  })
+})

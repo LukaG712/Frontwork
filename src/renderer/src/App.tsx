@@ -3,7 +3,7 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { Theme } from '@astryxdesign/core/theme'
 import { AI_PROVIDER_PRESETS, type AiProviderId, type AiRequestConfig, type AiThemeResult } from '../../shared/aiTypes'
 import { ASTRYX_COMPONENT_KIT, ASTRYX_PAGE_TEMPLATES, ASTRYX_THEMES, type AstryxPageTemplate } from '../../shared/astryxCatalog'
-import type { AstryxThemeId } from '../../shared/schema'
+import type { AstryxThemeId, CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY } from '../../shared/uiLibraryCatalog'
 import { getAstryxTheme } from './astryxThemes'
 import CanvasEditor from './CanvasEditor'
@@ -159,6 +159,43 @@ function App() {
     void window.frontwork?.storage?.deleteProject(project.id).catch(() => undefined)
     updateProjects(projects.filter((item) => item.id !== project.id))
     if (activeProjectId === project.id) setActiveProjectId(null)
+  }
+
+  async function duplicateProject(project: Project) {
+    const now = Date.now()
+    const newId = createWorkspaceId('project')
+    const newName = `${project.name} (Copy)`
+    const cloned: Project = { id: newId, name: newName, createdAt: now, updatedAt: now }
+    try {
+      const savedLocal = window.localStorage.getItem(`frontwork.project.${project.id}.canvas.v1`)
+      if (savedLocal) {
+        const parsed = JSON.parse(savedLocal) as CanvasDocument
+        window.localStorage.setItem(`frontwork.project.${newId}.canvas.v1`, JSON.stringify({ ...parsed, title: newName }))
+      }
+      if (window.frontwork?.storage) {
+        const diskDoc = await window.frontwork.storage.loadDocument(project.id, project.name)
+        await window.frontwork.storage.saveDocument(newId, { ...diskDoc, title: newName })
+      }
+    } catch {
+      // Fall back to empty canvas if copy read fails.
+    }
+    updateProjects([cloned, ...projects])
+  }
+
+  function importProjectJson(name: string, doc: CanvasDocument) {
+    const now = Date.now()
+    const newId = createWorkspaceId('project')
+    const imported: Project = { id: newId, name, createdAt: now, updatedAt: now }
+    const titledDoc: CanvasDocument = { ...doc, title: name }
+    try {
+      window.localStorage.setItem(`frontwork.project.${newId}.canvas.v1`, JSON.stringify(titledDoc))
+    } catch {
+      // Ignore localStorage quota errors.
+    }
+    void window.frontwork?.storage?.saveDocument(newId, titledDoc).catch(() => undefined)
+    updateProjects([imported, ...projects])
+    setActiveProjectId(newId)
+    setActiveView('Canvas')
   }
 
   function updateComponents(next: LibraryComponent[]) {
@@ -627,6 +664,8 @@ function App() {
               onCreate={createProject}
               onOpen={openProject}
               onRename={renameProject}
+              onDuplicate={(project) => void duplicateProject(project)}
+              onImportProjectJson={importProjectJson}
               onDelete={deleteProject}
             />
           ) : activeView === 'Libraries' ? (
