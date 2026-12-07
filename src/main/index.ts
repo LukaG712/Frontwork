@@ -222,9 +222,9 @@ ipcMain.handle('ai:test-connection', async (_event, config: AiRequestConfig) => 
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
   return testAiConnection(config, key)
 })
-ipcMain.handle('ai:generate-canvas', async (_event, config: AiRequestConfig, prompt: string) => {
+ipcMain.handle('ai:generate-canvas', async (_event, config: AiRequestConfig, prompt: string, options?: { useAstryx?: boolean; existingFrame?: AiFrameSnapshot }) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
-  return generateCanvasWithAi(config, key, prompt)
+  return generateCanvasWithAi(config, key, prompt, fetch, options)
 })
 ipcMain.handle('ai:critique-frame', async (_event, config: AiRequestConfig, snapshot: AiFrameSnapshot) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''

@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('frontwork', {
     setKey: (provider: AiProviderId, apiKey: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ai:set-key', provider, apiKey),
     getKeyStatus: (): Promise<AiKeyStatus> => ipcRenderer.invoke('ai:get-key-status'),
     testConnection: (config: AiRequestConfig): Promise<AiResult<{ message: string }>> => ipcRenderer.invoke('ai:test-connection', config),
-    generateCanvas: (config: AiRequestConfig, prompt: string): Promise<AiResult<AiCanvasPlan>> => ipcRenderer.invoke('ai:generate-canvas', config, prompt),
+    generateCanvas: (config: AiRequestConfig, prompt: string, options?: { useAstryx?: boolean; existingFrame?: AiFrameSnapshot }): Promise<AiResult<AiCanvasPlan>> => ipcRenderer.invoke('ai:generate-canvas', config, prompt, options),
     critiqueFrame: (config: AiRequestConfig, snapshot: AiFrameSnapshot): Promise<AiResult<AiCritiqueResult>> => ipcRenderer.invoke('ai:critique-frame', config, snapshot),
     generateTheme: (config: AiRequestConfig, prompt: string): Promise<AiResult<AiThemeResult>> => ipcRenderer.invoke('ai:generate-theme', config, prompt),
     proposeCodePatch: (config: AiRequestConfig, context: AiCodePatchContext): Promise<AiResult<AssistantProposal>> => ipcRenderer.invoke('ai:propose-code-patch', config, context)
