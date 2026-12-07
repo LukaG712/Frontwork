@@ -1,0 +1,206 @@
+{
+  "format": "frontwork-kit-v1",
+  "id": "frontwork-display-type",
+  "name": "Frontwork Display Type Pack",
+  "description": "12 commercial-free (SIL OFL & Apache 2.0) streetwear, condensed poster, neo-brutalist, pixel, cyber, and rough handwritten display fonts ready to drop onto any canvas.",
+  "author": "Frontwork",
+  "version": "1.0.0",
+  "category": "Typography",
+  "accent": "#bef264",
+  "tokens": [
+    {
+      "name": "Poster \u00b7 Acid Lime",
+      "value": "#bef264"
+    },
+    {
+      "name": "Poster \u00b7 Chrome Silver",
+      "value": "#e4e4e7"
+    },
+    {
+      "name": "Poster \u00b7 Signal Red",
+      "value": "#ef4444"
+    },
+    {
+      "name": "Poster \u00b7 Void Black",
+      "value": "#09090b"
+    },
+    {
+      "name": "Poster \u00b7 Chalk Paper",
+      "value": "#fafaf9"
+    },
+    {
+      "name": "Poster \u00b7 Hyper Cyan",
+      "value": "#22d3ee"
+    }
+  ],
+  "components": [
+    {
+      "name": "Type \u00b7 Syne Wide Display",
+      "type": "text",
+      "text": "NEW ERA STUDIO",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 44,
+      "fontWeight": "700",
+      "fontFamily": "\"Syne\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Display"
+    },
+    {
+      "name": "Type \u00b7 Unbounded Heavy Display",
+      "type": "text",
+      "text": "HEAVY IMPACT",
+      "width": 520,
+      "height": 68,
+      "color": "#bef264",
+      "background": "transparent",
+      "fontSize": 38,
+      "fontWeight": "700",
+      "fontFamily": "\"Unbounded\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Brutalist"
+    },
+    {
+      "name": "Type \u00b7 Bebas Condensed Poster",
+      "type": "text",
+      "text": "STREET POSTER 01",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 52,
+      "fontWeight": "700",
+      "fontFamily": "\"Bebas Neue\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Condensed"
+    },
+    {
+      "name": "Type \u00b7 Anton Ultra Condensed",
+      "type": "text",
+      "text": "RAW GRAPHICS",
+      "width": 520,
+      "height": 68,
+      "color": "#ef4444",
+      "background": "transparent",
+      "fontSize": 48,
+      "fontWeight": "700",
+      "fontFamily": "\"Anton\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Condensed"
+    },
+    {
+      "name": "Type \u00b7 Archivo Retro Block",
+      "type": "text",
+      "text": "RETRO ARCHIVE",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 40,
+      "fontWeight": "700",
+      "fontFamily": "\"Archivo Black\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Retro"
+    },
+    {
+      "name": "Type \u00b7 Silkscreen Pixel Display",
+      "type": "text",
+      "text": "PIXEL SYSTEM_09",
+      "width": 520,
+      "height": 68,
+      "color": "#22d3ee",
+      "background": "transparent",
+      "fontSize": 30,
+      "fontWeight": "700",
+      "fontFamily": "\"Silkscreen\", monospace",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Pixel"
+    },
+    {
+      "name": "Type \u00b7 Orbitron Cyber Display",
+      "type": "text",
+      "text": "CHROME CORE 2099",
+      "width": 520,
+      "height": 68,
+      "color": "#e4e4e7",
+      "background": "transparent",
+      "fontSize": 34,
+      "fontWeight": "700",
+      "fontFamily": "\"Orbitron\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Cyber"
+    },
+    {
+      "name": "Type \u00b7 Chakra Industrial Sans",
+      "type": "text",
+      "text": "MECHA PROTOCOL",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 36,
+      "fontWeight": "700",
+      "fontFamily": "\"Chakra Petch\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Industrial"
+    },
+    {
+      "name": "Type \u00b7 Bungee Streetwear Block",
+      "type": "text",
+      "text": "DROP EDITION",
+      "width": 520,
+      "height": 68,
+      "color": "#bef264",
+      "background": "transparent",
+      "fontSize": 38,
+      "fontWeight": "700",
+      "fontFamily": "\"Bungee\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Streetwear"
+    },
+    {
+      "name": "Type \u00b7 Permanent Marker Script",
+      "type": "text",
+      "text": "Handwritten Tag!",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 38,
+      "fontWeight": "400",
+      "fontFamily": "\"Permanent Marker\", cursive",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Handwritten"
+    },
+    {
+      "name": "Type \u00b7 Rock Salt Rough Brush",
+      "type": "text",
+      "text": "ROUGH SKETCH",
+      "width": 520,
+      "height": 68,
+      "color": "#f59e0b",
+      "background": "transparent",
+      "fontSize": 28,
+      "fontWeight": "400",
+      "fontFamily": "\"Rock Salt\", cursive",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Handwritten"
+    },
+    {
+      "name": "Type \u00b7 Space Grotesk Studio",
+      "type": "text",
+      "text": "Frontwork Type System",
+      "width": 520,
+      "height": 68,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 36,
+      "fontWeight": "700",
+      "fontFamily": "\"Space Grotesk\", sans-serif",
+      "borderRadius": 0,
+      "category": "Display Type \u00b7 Geometric"
+    }
+  ]
+}

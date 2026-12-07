@@ -14,6 +14,18 @@
       "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/boardkit-pro.frontwork-kit.json"
     },
     {
+      "id": "frontwork-display-type",
+      "name": "Frontwork Display Type Pack",
+      "description": "12 commercial-free (SIL OFL / Apache 2.0) streetwear, condensed poster, brutalist, pixel, cyber, and rough handwritten display fonts + 6 poster accent tokens.",
+      "author": "Frontwork",
+      "version": "1.0.0",
+      "category": "Display Typography",
+      "accent": "#bef264",
+      "componentCount": 12,
+      "tokenCount": 6,
+      "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/frontwork-display-type.frontwork-kit.json"
+    },
+    {
       "id": "obsidian-saas",
       "name": "Obsidian SaaS Pro",
       "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity \u2014 command bars, KPI cards, status pills, and CTAs.",

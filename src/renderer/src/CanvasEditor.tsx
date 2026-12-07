@@ -6,6 +6,7 @@ import {
   type AiRequestConfig
 } from '../../shared/aiTypes'
 import type { AstryxPageTemplate } from '../../shared/astryxCatalog'
+import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
 import type { DevelopmentProject, DevelopmentServerStatus } from '../../shared/developmentServer'
 import type { ChangeSetSummary, DevServerLogEntry, SelectedLiveElement, VisualPatchRequest } from '../../shared/liveEditing'
 import {
@@ -626,6 +627,12 @@ function CanvasEditor({
     select({ type: 'element', id: element.id })
     onComponentInserted?.()
   }, [insertComponent])
+
+  useEffect(() => {
+    if (elements.some((el) => Boolean(el.fontFamily))) {
+      ensureDisplayFontsLoaded()
+    }
+  }, [elements])
 
   function duplicateSelection() {
     if (!selection || selection.type !== 'element' || !selectedElement) return
@@ -1679,6 +1686,7 @@ function CanvasEditor({
                             opacity: element.opacity ?? 1,
                             fontSize: element.fontSize,
                             fontWeight: element.fontWeight,
+                            fontFamily: element.fontFamily,
                             textAlign: element.textAlign,
                             borderRadius: resolvedRadius,
                             border: element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
@@ -1906,6 +1914,7 @@ function CanvasEditor({
                                 opacity: isChoreographyHidden ? 0 : (element.opacity ?? 1),
                                 fontSize: element.fontSize,
                                 fontWeight: element.fontWeight,
+                                fontFamily: element.fontFamily,
                                 textAlign: element.textAlign,
                                 borderRadius: resolvedRadius,
                                 border: !element.astryxComponent && element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? '#3f3f46'}` : undefined,
