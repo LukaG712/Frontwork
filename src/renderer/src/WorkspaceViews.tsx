@@ -17,6 +17,7 @@ import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
 import { buildKitPackFromLibrary, normalizeKitPack, type FrontworkKitPack, type KitRegistryEntry } from '../../shared/kitPack'
 import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
+import { KitPreviewModal } from './components/KitPreviewModal'
 import type { ColorToken, LibraryComponent, Project, ScaleToken } from './workspace'
 
 type ProjectsViewProps = {
@@ -150,6 +151,8 @@ export function LibrariesView({
   const [registryLoading, setRegistryLoading] = useState(false)
   const [registryMessage, setRegistryMessage] = useState('')
   const [installingKitId, setInstallingKitId] = useState<string | null>(null)
+  const [previewingKitId, setPreviewingKitId] = useState<string | null>(null)
+  const [previewPack, setPreviewPack] = useState<FrontworkKitPack | null>(null)
   const [installedKitIds, setInstalledKitIds] = useState<Set<string>>(() => {
     try {
       const saved = window.localStorage.getItem('frontwork.installedKits.v1')
@@ -356,6 +359,25 @@ export function LibrariesView({
     }
   }
 
+  async function handlePreviewRegistryKit(entry: KitRegistryEntry) {
+    const kitsBridge = window.frontwork?.kits
+    if (!kitsBridge) return
+    setPreviewingKitId(entry.id)
+    setRegistryMessage('')
+    try {
+      const result = await kitsBridge.fetchPack(entry.url)
+      if (!result.ok || !result.pack) {
+        setRegistryMessage(result.error ?? `Could not preview ${entry.name}.`)
+        return
+      }
+      setPreviewPack(normalizeKitPack(result.pack))
+    } catch (error) {
+      setRegistryMessage(error instanceof Error ? error.message : `Could not preview ${entry.name}.`)
+    } finally {
+      setPreviewingKitId(null)
+    }
+  }
+
   const showRegistry = activeTab === 'all' || activeTab === 'registry'
   const showSaved = activeTab === 'all' || activeTab === 'saved'
   const showAstryx = activeTab === 'all' || activeTab === 'astryx'
@@ -461,14 +483,24 @@ export function LibrariesView({
                         {entry.tokenCount ? <span className="kit-meta-pill">{entry.tokenCount} tokens</span> : null}
                         <span className="kit-meta-pill">{entry.category}</span>
                       </div>
-                      <button
-                        type="button"
-                        className={isInstalled ? 'secondary-button kit-install-btn' : 'primary-button kit-install-btn'}
-                        disabled={isBusy}
-                        onClick={() => void handleInstallRegistryKit(entry)}
-                      >
-                        {isBusy ? 'Installing…' : isInstalled ? 'Installed ✓' : 'Install kit'}
-                      </button>
+                      <div className="kit-registry-card-actions">
+                        <button
+                          type="button"
+                          className="secondary-button kit-install-btn"
+                          disabled={previewingKitId === entry.id || isBusy}
+                          onClick={() => void handlePreviewRegistryKit(entry)}
+                        >
+                          {previewingKitId === entry.id ? 'Loading…' : 'Preview'}
+                        </button>
+                        <button
+                          type="button"
+                          className={isInstalled ? 'secondary-button kit-install-btn' : 'primary-button kit-install-btn'}
+                          disabled={isBusy}
+                          onClick={() => void handleInstallRegistryKit(entry)}
+                        >
+                          {isBusy ? 'Installing…' : isInstalled ? 'Installed ✓' : 'Install kit'}
+                        </button>
+                      </div>
                     </div>
                   </article>
                 )
@@ -857,6 +889,19 @@ export function LibrariesView({
             ))}
           </div>
         </section>
+      )}
+
+      {previewPack && onInstallKitPack && (
+        <KitPreviewModal
+          pack={previewPack}
+          installed={installedKitIds.has(previewPack.id)}
+          onInstall={() => {
+            onInstallKitPack(previewPack)
+            markKitInstalled(previewPack.id)
+            setImportStatus(`Installed "${previewPack.name}" v${previewPack.version} (${previewPack.components.length} components, ${previewPack.tokens.length} tokens).`)
+          }}
+          onClose={() => setPreviewPack(null)}
+        />
       )}
     </div>
   )
