@@ -9,7 +9,7 @@
     <br />
     <a href="https://github.com/LukaG712/Frontwork/releases/latest"><strong>→ Download Desktop App</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://lukag712.github.io/Frontwork-page/"><strong>→ Browse Live UI Kits</strong></a>
+    <a href="https://frontwork-page.vercel.app/"><strong>→ Browse Live UI Kits</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://github.com/LukaG712/Frontwork/issues">Report Issue</a>
   </p>
@@ -18,7 +18,7 @@
     <a href="https://github.com/LukaG712/Frontwork/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/LukaG712/Frontwork?style=flat-square&color=3b82f6" /></a>
     <a href="https://github.com/LukaG712/Frontwork/actions/workflows/ci.yml"><img alt="CI Status" src="https://img.shields.io/github/actions/workflow/status/LukaG712/Frontwork/ci.yml?style=flat-square&label=CI" /></a>
     <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-18181b?style=flat-square" />
-    <a href="https://lukag712.github.io/Frontwork-page/"><img alt="Live UI Kits" src="https://img.shields.io/badge/UI%20Kits-121%2B%20Components-db2777?style=flat-square" /></a>
+    <a href="https://frontwork-page.vercel.app/"><img alt="Live UI Kits" src="https://img.shields.io/badge/UI%20Kits-121%2B%20Components-db2777?style=flat-square" /></a>
   </p>
 </div>
 
@@ -31,7 +31,7 @@ Craft dashboards, landing pages, and interactive prototypes on a matte-obsidian 
 ## Why Frontwork
 
 - **Obsidian Pro-Tool Canvas.** Multi-page frames, drag-box marquee selection, layer grouping (`Ctrl+G` / `Ctrl+Shift+G`), inline double-click text editing, smart snap guides, borders, CSS gradients, right-click context menus, and 12 commercial-free display fonts.
-- **Live UI Kit Registry — Zero App Rebuilds.** Browse and visually preview community & official `.frontwork-kit.json` libraries directly inside Frontwork (or on the [Showcase Website](https://lukag712.github.io/Frontwork-page/)) and install them in 1 click without downloading a new installer.
+- **Live UI Kit Registry — Zero App Rebuilds.** Browse and visually preview community & official `.frontwork-kit.json` libraries directly inside Frontwork (or on the [Showcase Website](https://frontwork-page.vercel.app/)) and install them in 1 click without downloading a new installer.
 - **Bring Your Own AI Provider.** Connect **OpenRouter**, **OpenAI**, or **Anthropic Claude** using OS-encrypted `safeStorage` keychain storage — no Frontwork account or cloud proxy required.
 - **Real Codebase Live Editing.** Point Frontwork at any local React + Vite + Tailwind repo, run your dev server inside a sandboxed loopback preview, click any live DOM element, and apply clean Babel/Tailwind source diffs with 1-click Undo/Revert.
 - **Built-In Meta Astryx Design System.** Switch across all 7 official `@astryxdesign/core` themes (`Neutral`, `Matcha`, `Butter`, `Chocolate`, `Stone`, `Gothic`, `Y2K`) live on the canvas and export clean React 19 code.
@@ -92,7 +92,7 @@ npm run typecheck && npm test && npm run build
 
 ## Live UI Kit Registry
 
-Every kit below can be previewed on **[lukag712.github.io/Frontwork-page](https://lukag712.github.io/Frontwork-page/)** or installed in 1 click inside **Frontwork → Libraries → Kit Registry**:
+Every kit below can be previewed on **[frontwork-page.vercel.app](https://frontwork-page.vercel.app/)** or installed in 1 click inside **Frontwork → Libraries → Kit Registry**:
 
 | Kit | Category | Contents |
 |---|---|---|
@@ -108,7 +108,7 @@ Every kit below can be previewed on **[lukag712.github.io/Frontwork-page](https:
 |---|---|
 | **Desktop Shell** | [Electron](https://www.electronjs.org/) · `electron-vite` · `electron-builder` · OS `safeStorage` |
 | **Renderer & UI** | [React 19](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Meta Astryx (`@astryxdesign/core`)](https://astryx.atmeta.com/) |
-| **Showcase Website** | [`@ui-sdk/react`](https://ui-sdk.dev/) · React 19 · Vite ([`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page) submodule at `website/`) |
+| **Showcase Website** | [`@ui-sdk/react`](https://ui-sdk.dev/) · React 19 · Vite ([`lukag711/Frontwork-page`](https://github.com/lukag711/Frontwork-page) submodule at `website/`) |
 | **Live Code & AI** | `@babel/parser` · `magic-string` · `tailwind-merge` · `diff` · OpenRouter / OpenAI / Anthropic · stdio MCP |
 | **Testing & CI** | [Vitest](https://vitest.dev/) · Testing Library · GitHub Actions (Windows, Linux & macOS) |
 
@@ -120,4 +120,4 @@ Every kit below can be previewed on **[lukag712.github.io/Frontwork-page](https:
 - `src/mcp/` — Stdio Model Context Protocol server (`out/main/mcp.js`)
 - `kits/` — Live GitHub UI Kit Registry (`registry.json`) and `.frontwork-kit.json` packs
 - `skills/frontwork/` — Official `SKILL.md` for coding agents
-- `website/` — Git submodule pointing to [`LukaG712/Frontwork-page`](https://github.com/LukaG712/Frontwork-page)
+- `website/` — Git submodule pointing to [`lukag711/Frontwork-page`](https://github.com/lukag711/Frontwork-page)
