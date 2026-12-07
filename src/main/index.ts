@@ -239,14 +239,35 @@ ipcMain.handle('ai:propose-code-patch', async (_event, config: AiRequestConfig, 
   return proposeCodePatchWithAi(config, key, context)
 })
 
+ipcMain.handle('window:minimize', (event) => {
+  BrowserWindow.fromWebContents(event.sender)?.minimize()
+})
+ipcMain.handle('window:toggle-maximize', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win) return false
+  if (win.isMaximized()) win.unmaximize()
+  else win.maximize()
+  return win.isMaximized()
+})
+ipcMain.handle('window:close', (event) => {
+  BrowserWindow.fromWebContents(event.sender)?.close()
+})
+ipcMain.handle('window:is-maximized', (event) => {
+  return BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false
+})
+
 function createWindow() {
+  const isMac = process.platform === 'darwin'
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
     minWidth: 980,
     minHeight: 680,
     title: 'Frontwork',
-    backgroundColor: '#f7f7f9',
+    backgroundColor: '#09090b',
+    frame: isMac,
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    autoHideMenuBar: true,
     webPreferences: {
       preload: join(currentDirectory, '../preload/index.cjs'),
       contextIsolation: true,
@@ -254,6 +275,17 @@ function createWindow() {
       sandbox: true,
       webviewTag: true
     }
+  })
+
+  if (!isMac) {
+    window.setMenuBarVisibility(false)
+  }
+
+  window.on('maximize', () => {
+    window.webContents.send('window:maximized-changed', true)
+  })
+  window.on('unmaximize', () => {
+    window.webContents.send('window:maximized-changed', false)
   })
 
   window.webContents.on('preload-error', (_event, preloadPath, error) => {

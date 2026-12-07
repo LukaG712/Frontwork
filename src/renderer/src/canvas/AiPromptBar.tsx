@@ -12,6 +12,7 @@ type AiPromptBarProps = {
   providerLabel: string
   activeFrameName?: string
   recentPrompts?: string[]
+  defaultUseAstryx?: boolean
   onSubmit: (prompt: string, options: AiPromptOptions) => void
   onClose: () => void
   onOpenSettings?: () => void
@@ -31,13 +32,14 @@ export function AiPromptBar({
   providerLabel,
   activeFrameName,
   recentPrompts = [],
+  defaultUseAstryx = true,
   onSubmit,
   onClose,
   onOpenSettings
 }: AiPromptBarProps) {
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<'new-frame' | 'refine-frame'>('new-frame')
-  const [useAstryx, setUseAstryx] = useState(true)
+  const [useAstryx, setUseAstryx] = useState(defaultUseAstryx)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
