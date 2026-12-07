@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
@@ -21,6 +21,7 @@ import {
   REMOTE_FETCH_TIMEOUT_MS
 } from './security'
 import { FileStorageService } from './storage'
+import { downloadInstallerFast, formatSpeed } from './updater'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'frontwork-asset', privileges: { standard: true, secure: true, supportFetchAPI: true } }
@@ -303,13 +304,36 @@ function pickPlatformReleaseAsset(assets: GitHubReleaseAsset[]): { downloadUrl: 
   return { downloadUrl: match.browser_download_url, assetName: match.name }
 }
 
+let cachedReleaseEtag: string | null = null
+let cachedReleasePayload: {
+  latestVersion: string
+  releaseUrl: string
+  downloadUrl?: string
+  assetName?: string
+} | null = null
+
 ipcMain.handle('updates:check', async () => {
   const currentVersion = app.getVersion()
   try {
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'Frontwork-Desktop'
+    }
+    if (cachedReleaseEtag && cachedReleasePayload) {
+      headers['If-None-Match'] = cachedReleaseEtag
+    }
     const res = await fetch('https://api.github.com/repos/LukaG712/Frontwork/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Frontwork-Desktop' },
+      headers,
       signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS)
     })
+    if (res.status === 304 && cachedReleasePayload) {
+      return {
+        ok: true,
+        currentVersion,
+        ...cachedReleasePayload,
+        hasUpdate: compareSemver(cachedReleasePayload.latestVersion, currentVersion) > 0
+      }
+    }
     if (!res.ok) {
       return { ok: false, currentVersion, error: `GitHub API returned ${res.status}` }
     }
@@ -319,14 +343,18 @@ ipcMain.handle('updates:check', async () => {
       ? data.html_url
       : 'https://github.com/LukaG712/Frontwork/releases'
     const matchedAsset = Array.isArray(data.assets) ? pickPlatformReleaseAsset(data.assets) : null
-    return {
-      ok: true,
-      currentVersion,
+    cachedReleaseEtag = res.headers.get('etag')
+    cachedReleasePayload = {
       latestVersion,
-      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
       releaseUrl,
       downloadUrl: matchedAsset?.downloadUrl,
       assetName: matchedAsset?.assetName
+    }
+    return {
+      ok: true,
+      currentVersion,
+      ...cachedReleasePayload,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0
     }
   } catch (error) {
     return { ok: false, currentVersion, error: error instanceof Error ? error.message : 'Update check failed.' }
@@ -341,42 +369,24 @@ ipcMain.handle('updates:download-and-restart', async (_event, downloadUrl: strin
   if (!safeName) return { ok: false, error: 'Invalid update filename.' }
 
   try {
-    broadcast('updates:progress', { percent: 0, status: `Downloading ${safeName}…` })
-    const res = await fetch(downloadUrl, {
-      headers: { 'User-Agent': 'Frontwork-Desktop' },
-      signal: AbortSignal.timeout(180_000)
-    })
-    if (!res.ok || !res.body) {
-      return { ok: false, error: `Installer download failed (HTTP ${res.status}).` }
-    }
-
-    const total = Number(res.headers.get('content-length') ?? '0')
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let received = 0
-    let lastPercent = -1
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (value) {
-        chunks.push(value)
-        received += value.byteLength
-        if (total > 0) {
-          const percent = Math.min(99, Math.round((received / total) * 100))
-          if (percent !== lastPercent) {
-            lastPercent = percent
-            broadcast('updates:progress', { percent, status: `Downloading ${safeName}… ${percent}%` })
-          }
-        }
-      }
-    }
-
+    broadcast('updates:progress', { percent: 0, status: `Preparing fast download for ${safeName}…` })
     const updateDir = join(app.getPath('temp'), 'frontwork-updates')
-    await mkdir(updateDir, { recursive: true })
     const targetPath = join(updateDir, safeName)
-    await writeFile(targetPath, Buffer.concat(chunks))
-    broadcast('updates:progress', { percent: 100, status: 'Restarting Frontwork to apply update…' })
+
+    const result = await downloadInstallerFast(downloadUrl, targetPath, ({ percent, bytesPerSec }) => {
+      const speedText = formatSpeed(bytesPerSec)
+      const status = speedText
+        ? `Downloading ${safeName}… ${percent}% · ${speedText}`
+        : `Downloading ${safeName}… ${percent}%`
+      broadcast('updates:progress', { percent, status })
+    })
+
+    broadcast('updates:progress', {
+      percent: 100,
+      status: result.cached
+        ? 'Using cached installer — restarting Frontwork…'
+        : 'Restarting Frontwork to apply update…'
+    })
 
     if (process.platform === 'win32') {
       const installer = spawn(targetPath, ['/S'], { detached: true, stdio: 'ignore', windowsHide: true })
@@ -389,7 +399,7 @@ ipcMain.handle('updates:download-and-restart', async (_event, downloadUrl: strin
       await shell.openPath(targetPath)
     }
 
-    setTimeout(() => app.quit(), 450)
+    setTimeout(() => app.quit(), 150)
     return { ok: true }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Background update failed.' }
