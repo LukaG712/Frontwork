@@ -1,0 +1,83 @@
+{
+  "format": "frontwork-kit-v1",
+  "id": "minimal-editorial",
+  "name": "Minimal Editorial",
+  "description": "Warm paper-and-ink publishing components for blogs, portfolios, and newsletters.",
+  "author": "Frontwork",
+  "version": "1.0.0",
+  "category": "Editorial",
+  "accent": "#d97706",
+  "tokens": [
+    { "name": "Warm Paper", "value": "#faf7f2" },
+    { "name": "Editorial Ink", "value": "#1c1917" },
+    { "name": "Stone Caption", "value": "#78716c" },
+    { "name": "Ochre Highlight", "value": "#d97706" }
+  ],
+  "components": [
+    {
+      "name": "Editorial Display Title",
+      "type": "text",
+      "text": "Designing Calm Software for Deep Work",
+      "width": 580,
+      "height": 72,
+      "color": "#1c1917",
+      "background": "transparent",
+      "fontSize": 42,
+      "fontWeight": 700,
+      "borderRadius": 0,
+      "category": "Editorial"
+    },
+    {
+      "name": "Article Summary Card",
+      "type": "rectangle",
+      "text": "Issue 04 · Design Systems\nWhy quiet interfaces outlast visual trends.",
+      "width": 360,
+      "height": 148,
+      "color": "#1c1917",
+      "background": "#faf7f2",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "borderRadius": 12,
+      "category": "Editorial"
+    },
+    {
+      "name": "Pull Quote Block",
+      "type": "rectangle",
+      "text": "“Good tools disappear until the exact moment you reach for them.”",
+      "width": 480,
+      "height": 96,
+      "color": "#292524",
+      "background": "#f5f0e6",
+      "fontSize": 18,
+      "fontWeight": 600,
+      "borderRadius": 10,
+      "category": "Editorial"
+    },
+    {
+      "name": "Subscribe Button",
+      "type": "button",
+      "text": "Subscribe to Weekly Essay",
+      "width": 220,
+      "height": 44,
+      "color": "#faf7f2",
+      "background": "#1c1917",
+      "fontSize": 14,
+      "fontWeight": 600,
+      "borderRadius": 999,
+      "category": "Editorial"
+    },
+    {
+      "name": "Category Kicker",
+      "type": "text",
+      "text": "ESSAY · 6 MIN READ",
+      "width": 220,
+      "height": 24,
+      "color": "#d97706",
+      "background": "transparent",
+      "fontSize": 12,
+      "fontWeight": 700,
+      "borderRadius": 0,
+      "category": "Editorial"
+    }
+  ]
+}

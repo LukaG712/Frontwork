@@ -13,7 +13,11 @@ An append-only handoff for work on this repository. Add the newest entry at the 
   - Right-click `CanvasContextMenu` now preserves multi-selection and includes **Group layers (`Ctrl+G`)** and **Ungroup layers (`Ctrl+Shift+G`)**.
   - Added a subtle `⊞` group badge next to grouped layers in `LayersPanel.tsx`.
   - Added a crisp obsidian floating **Canvas Toast** (`.canvas-toast`) for immediate shortcut/action feedback (`Grouped N layers`, `Ungrouped layers`, `Copied`, `Duplicated`, `Deleted`).
-- **Tests & Version:** Added unit test coverage for the in-app Software Updates checker in `SettingsView.test.tsx` and bumped `package.json` to `0.1.2`.
+- **Dynamic UI Kit Packs (`.frontwork-kit.json`) & Live GitHub Kit Registry:**
+  - Created portable pack schema & normalizer in `src/shared/kitPack.ts` (+ unit tests `src/shared/kitPack.test.ts`).
+  - Added `kits:fetch-registry` and `kits:fetch-pack` IPC handlers in `src/main/index.ts`, exposed `window.frontwork.kits` in preload, and added **Import `.frontwork-kit.json`**, **Export my kit**, and **Browse GitHub Kits** (1-click install) in `LibrariesView` (`WorkspaceViews.tsx` + `App.tsx`).
+  - Published live `kits/registry.json` and 3 starter packs (`obsidian-saas`, `glass-commerce`, `minimal-editorial`) in `kits/` — future UI libraries can be added to `kits/` on GitHub and installed immediately without releasing a new app version.
+- **Tests & Version:** Added unit test coverage for the in-app Software Updates checker in `SettingsView.test.tsx` and kit packs in `src/shared/kitPack.test.ts`; bumped `package.json` to `0.1.2`.
 
 ### Verification
 

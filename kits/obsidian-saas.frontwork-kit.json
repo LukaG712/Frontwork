@@ -1,0 +1,97 @@
+{
+  "format": "frontwork-kit-v1",
+  "id": "obsidian-saas",
+  "name": "Obsidian SaaS Pro",
+  "description": "High-contrast dark studio components inspired by Linear, Raycast & Antigravity.",
+  "author": "Frontwork",
+  "version": "1.0.0",
+  "category": "Obsidian SaaS",
+  "accent": "#3b82f6",
+  "tokens": [
+    { "name": "Obsidian Stage", "value": "#09090b" },
+    { "name": "Obsidian Panel", "value": "#111114" },
+    { "name": "Obsidian Card", "value": "#16161b" },
+    { "name": "Electric Blue", "value": "#3b82f6" },
+    { "name": "Muted Slate", "value": "#a1a1aa" }
+  ],
+  "components": [
+    {
+      "name": "Command Bar Input",
+      "type": "rectangle",
+      "text": "⌘K  Search commands, frames, or ask AI…",
+      "width": 440,
+      "height": 48,
+      "color": "#a1a1aa",
+      "background": "#16161b",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "borderRadius": 12,
+      "category": "Obsidian SaaS"
+    },
+    {
+      "name": "KPI Metric Card",
+      "type": "rectangle",
+      "text": "Active Workspaces\n14,820  +18.4%",
+      "width": 260,
+      "height": 116,
+      "color": "#f4f4f5",
+      "background": "#16161b",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "borderRadius": 14,
+      "category": "Obsidian SaaS"
+    },
+    {
+      "name": "Electric Primary CTA",
+      "type": "button",
+      "text": "Launch Workspace →",
+      "width": 196,
+      "height": 44,
+      "color": "#ffffff",
+      "background": "#3b82f6",
+      "fontSize": 14,
+      "fontWeight": 600,
+      "borderRadius": 10,
+      "category": "Obsidian SaaS"
+    },
+    {
+      "name": "Ghost Secondary Action",
+      "type": "button",
+      "text": "View Changelog",
+      "width": 164,
+      "height": 40,
+      "color": "#e4e4e7",
+      "background": "#1c1c22",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "borderRadius": 10,
+      "category": "Obsidian SaaS"
+    },
+    {
+      "name": "Live Status Pill",
+      "type": "button",
+      "text": "● All Systems Operational",
+      "width": 200,
+      "height": 30,
+      "color": "#34d399",
+      "background": "#052e23",
+      "fontSize": 12,
+      "fontWeight": 600,
+      "borderRadius": 999,
+      "category": "Obsidian SaaS"
+    },
+    {
+      "name": "Hero Display Headline",
+      "type": "text",
+      "text": "Ship interfaces at the speed of thought.",
+      "width": 560,
+      "height": 64,
+      "color": "#fafafa",
+      "background": "transparent",
+      "fontSize": 40,
+      "fontWeight": 700,
+      "borderRadius": 0,
+      "category": "Obsidian SaaS"
+    }
+  ]
+}
