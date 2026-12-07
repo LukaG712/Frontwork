@@ -21,6 +21,10 @@ export default defineConfig({
         input: {
           index: resolve('src/preload/index.ts'),
           previewPreload: resolve('src/preload/previewPreload.ts')
+        },
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].cjs'
         }
       }
     }

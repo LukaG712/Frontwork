@@ -2,6 +2,22 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Fix packaged Electron white screen (CommonJS sandboxed preload + ErrorBoundary)
+
+### Changes
+
+- Configured `electron.vite.config.ts` to emit preload bundles as CommonJS (`out/preload/index.cjs` and `out/preload/previewPreload.cjs`) because Electron's `sandbox: true` preload loader requires CommonJS even when `package.json` sets `"type": "module"`.
+- Updated `src/main/index.ts` preload paths to `.cjs` and added `preload-error` / `did-fail-load` logging.
+- Guarded `window.frontwork?.platform` in `App.tsx`, wrapped root `<App />` in an `ErrorBoundary` in `src/renderer/src/main.tsx`, and bumped `package.json` to `0.5.1`.
+
+### Verification
+
+- Verified `out/preload/index.cjs` and `out/preload/previewPreload.cjs` emit `require("electron")` CommonJS, and `npm run typecheck`, `npm run build`, and `npm test` all pass.
+
+### Handoff
+
+- Merge PR #7 and tag `v0.5.1` to publish the fixed Windows/macOS/Linux installers.
+
 ## 2026-12-06 — Update README documentation to match Frontwork v0.5.0
 
 ### Changes
