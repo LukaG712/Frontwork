@@ -40,6 +40,14 @@ export type FrontworkLiveCodeBridge = {
   onExternalChange: (listener: (paths: string[]) => void) => () => void
 }
 
+export type FrontworkWindowControls = {
+  minimize: () => Promise<void>
+  toggleMaximize: () => Promise<boolean>
+  close: () => Promise<void>
+  isMaximized: () => Promise<boolean>
+  onMaximizedChange: (listener: (maximized: boolean) => void) => () => void
+}
+
 declare global {
   interface Window {
     frontwork: {
@@ -52,6 +60,7 @@ declare global {
       getDevelopmentServerLogs?: () => Promise<DevServerLogEntry[]>
       onDevelopmentServerLogs?: (listener: (entries: DevServerLogEntry[]) => void) => () => void
       ai?: FrontworkAiBridge
+      windowControls?: FrontworkWindowControls
       liveCode?: FrontworkLiveCodeBridge
       storage?: FrontworkStorageBridge
     }

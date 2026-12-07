@@ -366,6 +366,25 @@ function App() {
     }))
   ], [sidebarCollapsed, settings.theme, activeAstryxTheme, projects, components, tokens, spacingTokens, radiusTokens])
 
+  const [isMaximized, setIsMaximized] = useState(false)
+  const isMac = window.frontwork?.platform === 'darwin'
+
+  useEffect(() => {
+    const wc = window.frontwork?.windowControls
+    if (!wc) return
+    let active = true
+    void wc.isMaximized().then((max) => {
+      if (active) setIsMaximized(max)
+    }).catch(() => undefined)
+    const unsub = wc.onMaximizedChange((max) => {
+      if (active) setIsMaximized(max)
+    })
+    return () => {
+      active = false
+      unsub()
+    }
+  }, [])
+
   const workspaceInitial = settings.workspaceName.trim().slice(0, 1).toUpperCase() || 'P'
   const isDark = settings.theme === 'dark' || (settings.theme === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
 
@@ -380,7 +399,49 @@ function App() {
 
   return (
     <Theme theme={getAstryxTheme(activeAstryxTheme)} mode={settings.theme}>
-      <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
+      <div className="desktop-frame">
+        <div
+          className={`app-titlebar${isMac ? ' is-mac' : ''}`}
+          onDoubleClick={() => void window.frontwork?.windowControls?.toggleMaximize()}
+        >
+          <div className="titlebar-menus">
+            <button type="button" className="titlebar-menu-btn" onClick={() => setActiveView('Home')}>Frontwork</button>
+            <button type="button" className="titlebar-menu-btn" onClick={() => setActiveView('Projects')}>Workspace</button>
+            <button type="button" className="titlebar-menu-btn" onClick={() => setSidebarCollapsed((c) => !c)}>View</button>
+            <button type="button" className="titlebar-menu-btn" onClick={() => setPaletteOpen(true)}>Commands</button>
+          </div>
+          <div className="titlebar-drag-spacer" />
+          {!isMac && (
+            <div className="titlebar-window-controls" aria-label="Window controls">
+              <button
+                type="button"
+                className="titlebar-wc-btn"
+                aria-label="Minimize window"
+                onClick={() => void window.frontwork?.windowControls?.minimize()}
+              >
+                ─
+              </button>
+              <button
+                type="button"
+                className="titlebar-wc-btn"
+                aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+                onClick={() => void window.frontwork?.windowControls?.toggleMaximize()}
+              >
+                {isMaximized ? '❐' : '□'}
+              </button>
+              <button
+                type="button"
+                className="titlebar-wc-btn is-close"
+                aria-label="Close window"
+                onClick={() => void window.frontwork?.windowControls?.close()}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className={`app-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
         <aside className="sidebar">
           <div className="sidebar-brand-row">
             <button className="brand" onClick={() => setActiveView('Home')} aria-label="Frontwork home">
@@ -595,6 +656,7 @@ function App() {
         </main>
 
         <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+        </div>
       </div>
     </Theme>
   )

@@ -31,6 +31,17 @@ contextBridge.exposeInMainWorld('frontwork', {
     generateTheme: (config: AiRequestConfig, prompt: string): Promise<AiResult<AiThemeResult>> => ipcRenderer.invoke('ai:generate-theme', config, prompt),
     proposeCodePatch: (config: AiRequestConfig, context: AiCodePatchContext): Promise<AiResult<AssistantProposal>> => ipcRenderer.invoke('ai:propose-code-patch', config, context)
   },
+  windowControls: {
+    minimize: (): Promise<void> => ipcRenderer.invoke('window:minimize'),
+    toggleMaximize: (): Promise<boolean> => ipcRenderer.invoke('window:toggle-maximize'),
+    close: (): Promise<void> => ipcRenderer.invoke('window:close'),
+    isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:is-maximized'),
+    onMaximizedChange: (listener: (maximized: boolean) => void) => {
+      const handle = (_event: Electron.IpcRendererEvent, maximized: boolean) => listener(maximized)
+      ipcRenderer.on('window:maximized-changed', handle)
+      return () => ipcRenderer.removeListener('window:maximized-changed', handle)
+    }
+  },
   liveCode: {
     stagePatch: (request: VisualPatchRequest): Promise<{ ok: true; summary: ChangeSetSummary } | { ok: false; error: string }> =>
       ipcRenderer.invoke('live-code:stage-patch', request),
