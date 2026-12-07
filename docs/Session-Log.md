@@ -2,6 +2,24 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Frontwork v0.1.0 (Fresh Release): Inline Editing, Context Menu, SVG/PNG Export, Project Clone/Import & Fast CI
+
+### Changes
+
+- **2–3x Faster Releases:** Streamlined `electron-builder.yml` Windows target to `nsis` (`x64`, `compression: normal`) and added `actions/cache@v4` for Electron + `electron-builder` caches plus Windows Defender workspace exclusions on `windows-latest` in `.github/workflows/release.yml`.
+- **Inline Canvas Editing & Richer Styling:** Added double-click inline text editing for `text` and `button` layers on the canvas, plus **Border width/color** and **CSS Gradient fill** controls in `InspectorPanel.tsx` and live Canvas/Preview rendering.
+- **Right-Click Context Menu & Layer Search:** Created `CanvasContextMenu.tsx` (Duplicate, Copy, Layer Order, Lock, Hide, Ask AI, Save to Library, Delete) and added a layer filter input to `LayersPanel.tsx`.
+- **SVG/PNG Export & Project Clone/Import:** Added `exportFrameToSvg` + SVG / 2x PNG download in `ExportModal.tsx`, and **Duplicate project** + **Import `.frontwork.json`** in `ProjectsView` & `App.tsx`.
+- **Documentation & Version Reset:** Refreshed `readme.md` for Frontwork `0.1.0` and reset `package.json` version to `0.1.0` per user request to restart release numbering.
+
+### Verification
+
+- `npm run typecheck`, `npm test`, and `npm run build`.
+
+### Handoff
+
+- Open PR for `v1.0-release-milestone`, merge to `main`, clean up old GitHub Releases/tags if requested, and tag `v0.1.0`.
+
 ## 2026-12-07 — Frontwork v0.9.0: Categorized Pro Settings Suite & Antigravity Obsidian UI
 
 ### Changes

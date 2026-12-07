@@ -407,3 +407,47 @@ export function exportFrameToAstryxReact(
     ''
   ].join('\n')
 }
+
+export function exportFrameToSvg(
+  frame: CanvasFrame,
+  elements: CanvasElement[],
+  options: ExportOptions = {}
+): string {
+  const frameBg = resolveColorToken(frame.backgroundTokenId, frame.background, options.colorTokens)
+  const frameElements = elements.filter((el) => el.frameId === frame.id && el.visible !== false)
+
+  const body = frameElements.map((el) => {
+    const color = resolveColorToken(el.colorTokenId, el.color, options.colorTokens)
+    const fill = resolveColorToken(el.fillTokenId, el.background, options.colorTokens)
+    const rx = resolveScaleToken(el.radiusTokenId, el.borderRadius, options.radiusTokens) ?? (el.type === 'button' ? 8 : 4)
+    const opacity = el.opacity ?? 1
+    const strokeAttr = el.borderWidth ? ` stroke="${escapeAttr(el.borderColor ?? '#3f3f46')}" stroke-width="${el.borderWidth}"` : ''
+
+    if (el.type === 'text') {
+      const fontSize = el.fontSize ?? 16
+      const fontWeight = el.fontWeight ?? '400'
+      const anchor = el.textAlign === 'center' ? 'middle' : el.textAlign === 'right' ? 'end' : 'start'
+      const textX = el.textAlign === 'center' ? el.x + el.width / 2 : el.textAlign === 'right' ? el.x + el.width : el.x
+      return `  <text x="${textX}" y="${el.y + fontSize}" fill="${escapeAttr(color)}" font-family="system-ui, -apple-system, sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" text-anchor="${anchor}" opacity="${opacity}">${escapeJsxText(el.text)}</text>`
+    }
+    if (el.type === 'button') {
+      const fontSize = el.fontSize ?? 13
+      const fontWeight = el.fontWeight ?? '600'
+      return [
+        `  <g opacity="${opacity}">`,
+        `    <rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" fill="${escapeAttr(fill)}"${strokeAttr} />`,
+        `    <text x="${el.x + el.width / 2}" y="${el.y + el.height / 2 + fontSize * 0.35}" fill="${escapeAttr(color)}" font-family="system-ui, -apple-system, sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" text-anchor="middle">${escapeJsxText(el.text)}</text>`,
+        '  </g>'
+      ].join('\n')
+    }
+    return `  <rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" fill="${escapeAttr(fill)}" opacity="${opacity}"${strokeAttr} />`
+  })
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}">`,
+    `  <rect width="100%" height="100%" fill="${escapeAttr(frameBg)}" />`,
+    ...body,
+    '</svg>',
+    ''
+  ].join('\n')
+}

@@ -1,6 +1,6 @@
 {
   "name": "frontwork",
-  "version": "0.9.0",
+  "version": "0.1.0",
   "description": "Local-first desktop design workspace for visual prototyping, UI libraries, and live React + Vite + Tailwind code editing.",
   "author": "LukaG712 <LukaG712@users.noreply.github.com>",
   "private": true,

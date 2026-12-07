@@ -5,11 +5,12 @@ import {
   exportFrameToHtmlCss,
   exportFrameToNextJs,
   exportFrameToReactTailwind,
+  exportFrameToSvg,
   generateTokensCss
 } from '../../../shared/exportReactTailwind'
 import type { AstryxThemeId, CanvasDocument, CanvasElement, CanvasFrame, ColorToken, ScaleToken } from '../../../shared/schema'
 
-type ExportTab = 'react-tailwind' | 'astryx-react' | 'nextjs' | 'html-css' | 'tokens-css' | 'w3c-tokens' | 'frontwork-json'
+type ExportTab = 'react-tailwind' | 'astryx-react' | 'nextjs' | 'html-css' | 'svg-png' | 'tokens-css' | 'w3c-tokens' | 'frontwork-json'
 
 type ExportModalProps = {
   document: CanvasDocument
@@ -37,6 +38,11 @@ export function ExportModal({
   const [tab, setTab] = useState<ExportTab>(defaultFormat)
   const [copied, setCopied] = useState(false)
 
+  const svgMarkup = useMemo(
+    () => exportFrameToSvg(frame, elements, { colorTokens, radiusTokens }),
+    [frame, elements, colorTokens, radiusTokens]
+  )
+
   const code = useMemo(() => {
     if (tab === 'react-tailwind') {
       return exportFrameToReactTailwind(frame, elements, { colorTokens, radiusTokens })
@@ -50,6 +56,9 @@ export function ExportModal({
     if (tab === 'html-css') {
       return exportFrameToHtmlCss(frame, elements, { colorTokens, radiusTokens })
     }
+    if (tab === 'svg-png') {
+      return svgMarkup
+    }
     if (tab === 'tokens-css') {
       return generateTokensCss(colorTokens, spacingTokens, radiusTokens)
     }
@@ -57,18 +66,20 @@ export function ExportModal({
       return exportW3cDesignTokens(colorTokens, spacingTokens, radiusTokens)
     }
     return JSON.stringify(canvasDocument, null, 2)
-  }, [tab, frame, elements, colorTokens, spacingTokens, radiusTokens, astryxTheme, canvasDocument])
+  }, [tab, frame, elements, colorTokens, spacingTokens, radiusTokens, astryxTheme, canvasDocument, svgMarkup])
 
   const safeBase = frame.name.replace(/[^a-zA-Z0-9]+/g, '') || 'Frame'
   const filename = tab === 'react-tailwind' || tab === 'astryx-react' || tab === 'nextjs'
     ? `${safeBase}.tsx`
     : tab === 'html-css'
       ? `${safeBase.toLowerCase()}.html`
-      : tab === 'tokens-css'
-        ? 'tokens.css'
-        : tab === 'w3c-tokens'
-          ? 'design.tokens.json'
-          : `${canvasDocument.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'design'}.frontwork.json`
+      : tab === 'svg-png'
+        ? `${safeBase.toLowerCase()}.svg`
+        : tab === 'tokens-css'
+          ? 'tokens.css'
+          : tab === 'w3c-tokens'
+            ? 'design.tokens.json'
+            : `${canvasDocument.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'design'}.frontwork.json`
 
   async function copyCode() {
     try {
@@ -81,7 +92,8 @@ export function ExportModal({
   }
 
   function downloadFile() {
-    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' })
+    const mime = tab === 'svg-png' ? 'image/svg+xml;charset=utf-8' : 'text/plain;charset=utf-8'
+    const blob = new Blob([code], { type: mime })
     const url = URL.createObjectURL(blob)
     const link = window.document.createElement('a')
     link.href = url
@@ -90,13 +102,38 @@ export function ExportModal({
     URL.revokeObjectURL(url)
   }
 
+  function downloadPng() {
+    const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(svgBlob)
+    const img = new Image()
+    img.onload = () => {
+      const scale = 2
+      const canvas = window.document.createElement('canvas')
+      canvas.width = frame.width * scale
+      canvas.height = frame.height * scale
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.scale(scale, scale)
+        ctx.drawImage(img, 0, 0)
+        const pngUrl = canvas.toDataURL('image/png')
+        const link = window.document.createElement('a')
+        link.href = pngUrl
+        link.download = `${safeBase.toLowerCase()}@2x.png`
+        link.click()
+      }
+      URL.revokeObjectURL(url)
+    }
+    img.onerror = () => URL.revokeObjectURL(url)
+    img.src = url
+  }
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Export design">
       <div className="export-modal">
         <header className="export-modal-header">
           <div>
             <h2>Export “{frame.name}”</h2>
-            <p>Generate React + Tailwind, Astryx React (@astryxdesign/core), Next.js, HTML/CSS, W3C tokens, or Frontwork JSON.</p>
+            <p>Generate React + Tailwind, Astryx React, Next.js, HTML/CSS, SVG/PNG image, W3C tokens, or Frontwork JSON.</p>
           </div>
           <button className="layer-mini-button" aria-label="Close export dialog" onClick={onClose}>×</button>
         </header>
@@ -106,6 +143,7 @@ export function ExportModal({
           <button role="tab" aria-selected={tab === 'astryx-react'} onClick={() => setTab('astryx-react')}>Astryx React</button>
           <button role="tab" aria-selected={tab === 'nextjs'} onClick={() => setTab('nextjs')}>Next.js</button>
           <button role="tab" aria-selected={tab === 'html-css'} onClick={() => setTab('html-css')}>HTML + CSS</button>
+          <button role="tab" aria-selected={tab === 'svg-png'} onClick={() => setTab('svg-png')}>SVG / PNG</button>
           <button role="tab" aria-selected={tab === 'tokens-css'} onClick={() => setTab('tokens-css')}>CSS Tokens</button>
           <button role="tab" aria-selected={tab === 'w3c-tokens'} onClick={() => setTab('w3c-tokens')}>W3C Tokens</button>
           <button role="tab" aria-selected={tab === 'frontwork-json'} onClick={() => setTab('frontwork-json')}>Frontwork JSON</button>
@@ -116,8 +154,11 @@ export function ExportModal({
         <footer className="export-modal-footer">
           <span className="export-filename">{filename}</span>
           <div className="export-modal-actions">
-            <button className="secondary-button" onClick={() => void copyCode()}>{copied ? 'Copied!' : 'Copy code'}</button>
-            <button className="primary-button" onClick={downloadFile}>Download {filename}</button>
+            <button className="secondary-button" style={{ marginTop: 0 }} onClick={() => void copyCode()}>{copied ? 'Copied!' : 'Copy code'}</button>
+            {tab === 'svg-png' && (
+              <button className="secondary-button" style={{ marginTop: 0 }} onClick={downloadPng}>Download PNG (2x)</button>
+            )}
+            <button className="primary-button" style={{ marginTop: 0 }} onClick={downloadFile}>Download {filename}</button>
           </div>
         </footer>
       </div>

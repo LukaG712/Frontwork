@@ -169,6 +169,7 @@ export type CanvasElement = {
   borderWidth?: number
   borderColor?: string
   shadow?: ShadowSize
+  gradient?: string
   astryxComponent?: string
   astryxVariant?: string
 }
