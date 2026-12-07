@@ -149,6 +149,7 @@ type CanvasEditorProps = {
   animateCursors?: boolean
   defaultUseAstryx?: boolean
   openAiPromptSignal?: number
+  initialAiPrompt?: string
   onComponentInserted?: () => void
   onTemplateInserted?: () => void
   onTitleChange?: (title: string) => void
@@ -171,6 +172,7 @@ function CanvasEditor({
   animateCursors = true,
   defaultUseAstryx = true,
   openAiPromptSignal = 0,
+  initialAiPrompt,
   onComponentInserted,
   onTemplateInserted,
   onTitleChange,
@@ -2118,6 +2120,7 @@ function CanvasEditor({
                 error={aiPromptError}
                 providerLabel={providerLabel}
                 activeFrameName={selectedFrame?.name}
+                initialPrompt={initialAiPrompt}
                 recentPrompts={recentPrompts}
                 defaultUseAstryx={defaultUseAstryx}
                 onSubmit={(prompt, options) => void handleGenerateCanvas(prompt, options)}

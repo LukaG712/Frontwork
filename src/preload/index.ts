@@ -43,8 +43,15 @@ contextBridge.exposeInMainWorld('frontwork', {
     }
   },
   updates: {
-    check: (): Promise<{ ok: boolean; currentVersion: string; latestVersion?: string; hasUpdate?: boolean; releaseUrl?: string; error?: string }> =>
+    check: (): Promise<{ ok: boolean; currentVersion: string; latestVersion?: string; hasUpdate?: boolean; releaseUrl?: string; downloadUrl?: string; assetName?: string; error?: string }> =>
       ipcRenderer.invoke('updates:check'),
+    downloadAndRestart: (downloadUrl: string, assetName: string): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('updates:download-and-restart', downloadUrl, assetName),
+    onProgress: (listener: (progress: { percent: number; status: string }) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: { percent: number; status: string }) => listener(progress)
+      ipcRenderer.on('updates:progress', handler)
+      return () => ipcRenderer.removeListener('updates:progress', handler)
+    },
     openRelease: (url: string): Promise<boolean> => ipcRenderer.invoke('updates:open-release', url)
   },
   liveCode: {

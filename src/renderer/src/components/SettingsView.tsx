@@ -92,11 +92,13 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
   const [keyMessage, setKeyMessage] = useState('')
   const [testStatus, setTestStatus] = useState<{ state: 'idle' | 'testing' | 'ok' | 'error'; message: string }>({ state: 'idle', message: '' })
   const [updateState, setUpdateState] = useState<{
-    status: 'idle' | 'checking' | 'done' | 'error'
+    status: 'idle' | 'checking' | 'installing' | 'done' | 'error'
     message: string
     hasUpdate?: boolean
     latestVersion?: string
     releaseUrl?: string
+    downloadUrl?: string
+    assetName?: string
   }>({ status: 'idle', message: '' })
 
   useEffect(() => {
@@ -104,7 +106,14 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
     void window.frontwork?.ai?.getKeyStatus().then((status) => {
       if (active && status) setKeyStatus(status)
     }).catch(() => undefined)
-    return () => { active = false }
+    const unsubscribeProgress = window.frontwork?.updates?.onProgress?.((progress) => {
+      if (!active) return
+      setUpdateState((current) => ({ ...current, status: 'installing', message: progress.status }))
+    })
+    return () => {
+      active = false
+      unsubscribeProgress?.()
+    }
   }, [])
 
   const filteredShortcuts = useMemo(() => {
@@ -257,6 +266,8 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
           hasUpdate: true,
           latestVersion: result.latestVersion,
           releaseUrl: result.releaseUrl,
+          downloadUrl: result.downloadUrl,
+          assetName: result.assetName,
           message: `Update available: v${result.latestVersion} (you have v${result.currentVersion}).`
         })
       } else {
@@ -270,6 +281,21 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
       }
     } catch {
       setUpdateState({ status: 'error', message: 'Network error while checking for updates.' })
+    }
+  }
+
+  async function handleUpdateAndRestart() {
+    const updatesBridge = window.frontwork?.updates
+    if (!updatesBridge?.downloadAndRestart || !updateState.downloadUrl || !updateState.assetName) {
+      if (updateState.releaseUrl) {
+        void updatesBridge?.openRelease(updateState.releaseUrl)
+      }
+      return
+    }
+    setUpdateState((current) => ({ ...current, status: 'installing', message: `Downloading v${current.latestVersion} in the background…` }))
+    const result = await updatesBridge.downloadAndRestart(updateState.downloadUrl, updateState.assetName)
+    if (!result.ok) {
+      setUpdateState((current) => ({ ...current, status: 'error', message: result.error ?? 'Background update failed.' }))
     }
   }
 
@@ -406,19 +432,30 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                       type="button"
                       className="secondary-button"
                       style={{ marginTop: 0 }}
-                      disabled={updateState.status === 'checking'}
+                      disabled={updateState.status === 'checking' || updateState.status === 'installing'}
                       onClick={() => void handleCheckForUpdates()}
                     >
                       {updateState.status === 'checking' ? 'Checking…' : 'Check for updates'}
                     </button>
-                    {updateState.releaseUrl && updateState.hasUpdate && (
+                    {updateState.hasUpdate && updateState.downloadUrl && updateState.assetName && (
                       <button
                         type="button"
                         className="primary-button"
                         style={{ marginTop: 0, height: 32 }}
+                        disabled={updateState.status === 'installing'}
+                        onClick={() => void handleUpdateAndRestart()}
+                      >
+                        {updateState.status === 'installing' ? 'Updating…' : `Update & Restart (v${updateState.latestVersion})`}
+                      </button>
+                    )}
+                    {updateState.releaseUrl && updateState.hasUpdate && (
+                      <button
+                        type="button"
+                        className={updateState.downloadUrl ? 'secondary-button' : 'primary-button'}
+                        style={{ marginTop: 0, height: 32 }}
                         onClick={() => void window.frontwork?.updates?.openRelease(updateState.releaseUrl!)}
                       >
-                        Download v{updateState.latestVersion} ↗
+                        {updateState.downloadUrl ? 'Release notes ↗' : `Download v${updateState.latestVersion} ↗`}
                       </button>
                     )}
                   </div>
@@ -427,6 +464,21 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                       {updateState.message}
                     </span>
                   )}
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <div>
+                  <h2>Security &amp; Sandbox</h2>
+                  <p>Active desktop isolation and local-first privacy protections enforced by Frontwork.</p>
+                </div>
+                <div className="security-badge-grid" role="list" aria-label="Active security protections">
+                  <span className="security-pill" role="listitem">✓ Context Isolation &amp; Sandbox</span>
+                  <span className="security-pill" role="listitem">✓ Strict Production CSP</span>
+                  <span className="security-pill" role="listitem">✓ OS Keychain API Vault</span>
+                  <span className="security-pill" role="listitem">✓ Navigation &amp; Popup Guard</span>
+                  <span className="security-pill" role="listitem">✓ Shell Injection Blocker</span>
+                  <span className="security-pill" role="listitem">✓ Zero Telemetry (Local-First)</span>
                 </div>
               </div>
             </>

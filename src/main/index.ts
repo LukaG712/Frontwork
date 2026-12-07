@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
@@ -11,6 +11,15 @@ import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schem
 import { critiqueFrameWithAi, generateCanvasWithAi, generateThemeWithAi, proposeCodePatchWithAi, testAiConnection } from './ai/aiClient'
 import { SecretStore } from './ai/secretStore'
 import { ChangeSetManager } from './codegen/changeSetManager'
+import {
+  isAllowedGitHubReleaseUrl,
+  isAllowedKitPackUrl,
+  isSafeDevCommand,
+  isSafeProjectId,
+  PRODUCTION_CSP,
+  readJsonWithSizeLimit,
+  REMOTE_FETCH_TIMEOUT_MS
+} from './security'
 import { FileStorageService } from './storage'
 
 protocol.registerSchemesAsPrivileged([
@@ -92,19 +101,25 @@ function stopDevelopmentServer() {
   }
 }
 
+function assertSafeProjectId(projectId: unknown): string {
+  if (!isSafeProjectId(projectId)) throw new Error('Invalid project identifier.')
+  return projectId
+}
+
 ipcMain.handle('storage:has-workspace', () => getStorage().hasWorkspaceFile())
 ipcMain.handle('storage:load-workspace', () => getStorage().loadWorkspace())
 ipcMain.handle('storage:save-workspace', (_event, data: WorkspaceData) => getStorage().saveWorkspace(data))
 ipcMain.handle('storage:load-libraries', () => getStorage().loadLibraries())
 ipcMain.handle('storage:save-libraries', (_event, data: LibraryData) => getStorage().saveLibraries(data))
-ipcMain.handle('storage:load-document', (_event, projectId: string, fallbackTitle?: string) => getStorage().loadDocument(projectId, fallbackTitle))
-ipcMain.handle('storage:save-document', (_event, projectId: string, document: CanvasDocument) => getStorage().saveDocument(projectId, document))
-ipcMain.handle('storage:delete-project', (_event, projectId: string) => getStorage().deleteProjectData(projectId))
-ipcMain.handle('storage:save-recovery', (_event, projectId: string, document: CanvasDocument) => getStorage().saveRecoverySnapshot(projectId, document))
-ipcMain.handle('storage:load-recovery', (_event, projectId: string) => getStorage().loadRecoverySnapshot(projectId))
-ipcMain.handle('storage:clear-recovery', (_event, projectId: string) => getStorage().clearRecoverySnapshot(projectId))
+ipcMain.handle('storage:load-document', (_event, projectId: string, fallbackTitle?: string) => getStorage().loadDocument(assertSafeProjectId(projectId), fallbackTitle))
+ipcMain.handle('storage:save-document', (_event, projectId: string, document: CanvasDocument) => getStorage().saveDocument(assertSafeProjectId(projectId), document))
+ipcMain.handle('storage:delete-project', (_event, projectId: string) => getStorage().deleteProjectData(assertSafeProjectId(projectId)))
+ipcMain.handle('storage:save-recovery', (_event, projectId: string, document: CanvasDocument) => getStorage().saveRecoverySnapshot(assertSafeProjectId(projectId), document))
+ipcMain.handle('storage:load-recovery', (_event, projectId: string) => getStorage().loadRecoverySnapshot(assertSafeProjectId(projectId)))
+ipcMain.handle('storage:clear-recovery', (_event, projectId: string) => getStorage().clearRecoverySnapshot(assertSafeProjectId(projectId)))
 
 ipcMain.handle('storage:import-image', async (event, projectId: string) => {
+  const safeId = assertSafeProjectId(projectId)
   const parentWindow = BrowserWindow.fromWebContents(event.sender)
   if (!parentWindow) return null
   const result = await dialog.showOpenDialog(parentWindow, {
@@ -113,7 +128,7 @@ ipcMain.handle('storage:import-image', async (event, projectId: string) => {
     filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }]
   })
   if (result.canceled || !result.filePaths[0]) return null
-  return getStorage().importImageAsset(projectId, result.filePaths[0])
+  return getStorage().importImageAsset(safeId, result.filePaths[0])
 })
 
 ipcMain.handle('development-server:select-project', async (event) => {
@@ -143,6 +158,9 @@ ipcMain.handle('development-server:select-project', async (event) => {
 ipcMain.handle('development-server:start', (_event, value: unknown) => {
   const command = normalizeDevelopmentCommand(value)
   if (!command) return { ok: false, message: 'Enter a valid, single-line development server command (up to 1000 characters).' }
+  if (!isSafeDevCommand(command)) {
+    return { ok: false, message: 'Blocked unsafe shell operators (;, &&, ||, |, `, $(), redirections) in development command.' }
+  }
   if (developmentServer || developmentServerStarting) return { ok: false, message: 'A development server is already starting or running.' }
   if (!selectedProjectDirectory) {
     return { ok: false, message: 'Choose a project folder first.' }
@@ -267,34 +285,119 @@ function compareSemver(a: string, b: string): number {
   return 0
 }
 
+type GitHubReleaseAsset = { name?: string; browser_download_url?: string }
+
+function pickPlatformReleaseAsset(assets: GitHubReleaseAsset[]): { downloadUrl: string; assetName: string } | null {
+  const valid = assets.filter((a) => typeof a.name === 'string' && isAllowedGitHubReleaseUrl(a.browser_download_url))
+  let match: GitHubReleaseAsset | undefined
+  if (process.platform === 'win32') {
+    match = valid.find((a) => a.name!.toLowerCase().endsWith('.exe'))
+  } else if (process.platform === 'darwin') {
+    const archTag = process.arch === 'arm64' ? 'arm64' : 'x64'
+    match = valid.find((a) => a.name!.toLowerCase().includes(archTag) && a.name!.toLowerCase().endsWith('.dmg'))
+      ?? valid.find((a) => a.name!.toLowerCase().endsWith('.dmg'))
+  } else {
+    match = valid.find((a) => a.name!.toLowerCase().endsWith('.appimage'))
+  }
+  if (!match?.name || !match.browser_download_url) return null
+  return { downloadUrl: match.browser_download_url, assetName: match.name }
+}
+
 ipcMain.handle('updates:check', async () => {
   const currentVersion = app.getVersion()
   try {
     const res = await fetch('https://api.github.com/repos/LukaG712/Frontwork/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Frontwork-Desktop' }
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Frontwork-Desktop' },
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS)
     })
     if (!res.ok) {
       return { ok: false, currentVersion, error: `GitHub API returned ${res.status}` }
     }
-    const data = (await res.json()) as { tag_name?: string; html_url?: string }
+    const data = (await readJsonWithSizeLimit(res)) as { tag_name?: string; html_url?: string; assets?: GitHubReleaseAsset[] }
     const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '')
-    const releaseUrl = typeof data.html_url === 'string' && data.html_url.startsWith('https://github.com/LukaG712/Frontwork/')
+    const releaseUrl = isAllowedGitHubReleaseUrl(data.html_url)
       ? data.html_url
       : 'https://github.com/LukaG712/Frontwork/releases'
+    const matchedAsset = Array.isArray(data.assets) ? pickPlatformReleaseAsset(data.assets) : null
     return {
       ok: true,
       currentVersion,
       latestVersion,
       hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
-      releaseUrl
+      releaseUrl,
+      downloadUrl: matchedAsset?.downloadUrl,
+      assetName: matchedAsset?.assetName
     }
   } catch (error) {
     return { ok: false, currentVersion, error: error instanceof Error ? error.message : 'Update check failed.' }
   }
 })
 
+ipcMain.handle('updates:download-and-restart', async (_event, downloadUrl: string, assetName: string) => {
+  if (!isAllowedGitHubReleaseUrl(downloadUrl) || typeof assetName !== 'string') {
+    return { ok: false, error: 'Blocked untrusted update download URL.' }
+  }
+  const safeName = basename(assetName).replace(/[^a-zA-Z0-9._-]/g, '_')
+  if (!safeName) return { ok: false, error: 'Invalid update filename.' }
+
+  try {
+    broadcast('updates:progress', { percent: 0, status: `Downloading ${safeName}…` })
+    const res = await fetch(downloadUrl, {
+      headers: { 'User-Agent': 'Frontwork-Desktop' },
+      signal: AbortSignal.timeout(180_000)
+    })
+    if (!res.ok || !res.body) {
+      return { ok: false, error: `Installer download failed (HTTP ${res.status}).` }
+    }
+
+    const total = Number(res.headers.get('content-length') ?? '0')
+    const reader = res.body.getReader()
+    const chunks: Uint8Array[] = []
+    let received = 0
+    let lastPercent = -1
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value) {
+        chunks.push(value)
+        received += value.byteLength
+        if (total > 0) {
+          const percent = Math.min(99, Math.round((received / total) * 100))
+          if (percent !== lastPercent) {
+            lastPercent = percent
+            broadcast('updates:progress', { percent, status: `Downloading ${safeName}… ${percent}%` })
+          }
+        }
+      }
+    }
+
+    const updateDir = join(app.getPath('temp'), 'frontwork-updates')
+    await mkdir(updateDir, { recursive: true })
+    const targetPath = join(updateDir, safeName)
+    await writeFile(targetPath, Buffer.concat(chunks))
+    broadcast('updates:progress', { percent: 100, status: 'Restarting Frontwork to apply update…' })
+
+    if (process.platform === 'win32') {
+      const installer = spawn(targetPath, ['/S'], { detached: true, stdio: 'ignore', windowsHide: true })
+      installer.unref()
+    } else if (process.platform === 'linux') {
+      await chmod(targetPath, 0o755)
+      const nextApp = spawn(targetPath, [], { detached: true, stdio: 'ignore' })
+      nextApp.unref()
+    } else {
+      await shell.openPath(targetPath)
+    }
+
+    setTimeout(() => app.quit(), 450)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Background update failed.' }
+  }
+})
+
 ipcMain.handle('updates:open-release', async (_event, url: string) => {
-  if (typeof url === 'string' && url.startsWith('https://github.com/LukaG712/Frontwork/')) {
+  if (isAllowedGitHubReleaseUrl(url)) {
     await shell.openExternal(url)
     return true
   }
@@ -306,10 +409,11 @@ const KIT_REGISTRY_URL = 'https://raw.githubusercontent.com/LukaG712/Frontwork/m
 ipcMain.handle('kits:fetch-registry', async () => {
   try {
     const res = await fetch(KIT_REGISTRY_URL, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' }
+      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' },
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS)
     })
     if (!res.ok) return { ok: false, error: `Registry returned HTTP ${res.status}` }
-    const data = (await res.json()) as { kits?: unknown[] }
+    const data = (await readJsonWithSizeLimit(res)) as { kits?: unknown[] }
     return { ok: true, kits: Array.isArray(data.kits) ? data.kits : [] }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not fetch kit registry.' }
@@ -317,15 +421,16 @@ ipcMain.handle('kits:fetch-registry', async () => {
 })
 
 ipcMain.handle('kits:fetch-pack', async (_event, url: string) => {
-  if (typeof url !== 'string' || !url.startsWith('https://raw.githubusercontent.com/LukaG712/')) {
-    return { ok: false, error: 'Only kit packs hosted on raw.githubusercontent.com/LukaG712/ are allowed.' }
+  if (!isAllowedKitPackUrl(url)) {
+    return { ok: false, error: 'Only verified JSON kit packs hosted on raw.githubusercontent.com/LukaG712/ are allowed.' }
   }
   try {
     const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' }
+      headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' },
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS)
     })
     if (!res.ok) return { ok: false, error: `Kit download returned HTTP ${res.status}` }
-    const pack = await res.json()
+    const pack = await readJsonWithSizeLimit(res)
     return { ok: true, pack }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not download UI kit pack.' }
@@ -358,6 +463,21 @@ function createWindow() {
   if (!isMac) {
     window.setMenuBarVisibility(false)
   }
+
+  // Block popups and unauthorized top-level navigations away from Frontwork's own origin.
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event, targetUrl) => {
+    const devOrigin = process.env.ELECTRON_RENDERER_URL ? new URL(process.env.ELECTRON_RENDERER_URL).origin : null
+    try {
+      const parsed = new URL(targetUrl)
+      const isAppOrigin = parsed.protocol === 'file:' || (devOrigin !== null && parsed.origin === devOrigin)
+      if (!isAppOrigin) {
+        event.preventDefault()
+      }
+    } catch {
+      event.preventDefault()
+    }
+  })
 
   window.on('maximize', () => {
     window.webContents.send('window:maximized-changed', true)
@@ -393,10 +513,32 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Deny all unnecessary OS hardware/browser permissions by default.
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false)
+  })
+
+  // Enforce strict Content-Security-Policy on packaged renderer HTML in production.
+  if (!process.env.ELECTRON_RENDERER_URL) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      if (details.url.startsWith('file://')) {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': [PRODUCTION_CSP]
+          }
+        })
+        return
+      }
+      callback({ responseHeaders: details.responseHeaders })
+    })
+  }
+
   protocol.handle('frontwork-asset', (request) => {
     try {
       const parsed = new URL(request.url)
       const projectId = parsed.hostname
+      if (!isSafeProjectId(projectId)) return new Response('Forbidden', { status: 403 })
       const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''))
       const filePath = getStorage().resolveAssetPath(projectId, filename)
       if (!filePath) return new Response('Not found', { status: 404 })

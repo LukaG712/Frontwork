@@ -49,7 +49,9 @@ export type FrontworkWindowControls = {
 }
 
 export type FrontworkUpdatesBridge = {
-  check: () => Promise<{ ok: boolean; currentVersion: string; latestVersion?: string; hasUpdate?: boolean; releaseUrl?: string; error?: string }>
+  check: () => Promise<{ ok: boolean; currentVersion: string; latestVersion?: string; hasUpdate?: boolean; releaseUrl?: string; downloadUrl?: string; assetName?: string; error?: string }>
+  downloadAndRestart?: (downloadUrl: string, assetName: string) => Promise<{ ok: boolean; error?: string }>
+  onProgress?: (listener: (progress: { percent: number; status: string }) => void) => () => void
   openRelease: (url: string) => Promise<boolean>
 }
 
