@@ -52,6 +52,9 @@ export type LibraryComponent = {
   astryxVariant?: string
   studioComponent?: string
   studioVariant?: string
+  externalLibrary?: string
+  externalComponent?: string
+  externalVariant?: string
 }
 
 export type ColorToken = {
@@ -179,6 +182,9 @@ export type CanvasElement = {
   astryxVariant?: string
   studioComponent?: string
   studioVariant?: string
+  externalLibrary?: string
+  externalComponent?: string
+  externalVariant?: string
 }
 
 export type CanvasComment = {

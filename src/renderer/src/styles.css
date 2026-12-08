@@ -3514,3 +3514,37 @@ button:focus-visible { outline: 3px solid #a69af5; outline-offset: 3px; }
   align-items: center;
   gap: 4px;
 }
+
+/* Upstream Ecosystem Library Cards */
+.ecosystem-command-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme='dark'] .ecosystem-command-row {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.ecosystem-command-code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-secondary, #a1a1aa);
+}
+
+.ecosystem-attribution-note {
+  margin: 0;
+  font-size: 11px;
+  color: #f59e0b;
+  line-height: 1.4;
+}

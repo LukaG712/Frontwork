@@ -85,6 +85,9 @@ contextBridge.exposeInMainWorld('frontwork', {
   },
   kits: {
     fetchRegistry: (): Promise<{ ok: boolean; kits?: unknown[]; error?: string }> => ipcRenderer.invoke('kits:fetch-registry'),
-    fetchPack: (url: string): Promise<{ ok: boolean; pack?: unknown; error?: string }> => ipcRenderer.invoke('kits:fetch-pack', url)
+    fetchPack: (url: string): Promise<{ ok: boolean; pack?: unknown; error?: string }> => ipcRenderer.invoke('kits:fetch-pack', url),
+    installInProject: (command: string): Promise<{ ok: boolean; output?: string; projectName?: string; error?: string }> =>
+      ipcRenderer.invoke('kits:install-in-project', command),
+    openDocs: (url: string): Promise<boolean> => ipcRenderer.invoke('kits:open-docs', url)
   }
 })

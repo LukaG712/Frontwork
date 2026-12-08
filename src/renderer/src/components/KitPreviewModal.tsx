@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ensureDisplayFontsLoaded } from '../../../shared/fontCatalog'
 import type { FrontworkKitPack } from '../../../shared/kitPack'
 import { resolveStudioComponent } from '../../../shared/studioCatalog'
+import { isExternalLibraryItem } from '../canvas/ExternalLibraryRenderer'
 import { StudioElementRenderer } from '../canvas/StudioElementRenderer'
 
 type KitPreviewModalProps = {
@@ -125,7 +126,7 @@ export function KitPreviewModal({ pack, installed, onInstall, onClose }: KitPrev
 
         <div className="kit-preview-grid">
           {filteredComponents.map((component, idx) => {
-            const isStudio = Boolean(resolveStudioComponent(component))
+            const isStudio = Boolean(resolveStudioComponent(component)) || isExternalLibraryItem(component) || Boolean(component.astryxComponent)
             return (
               <article className="library-component-card" key={`${component.name}-${idx}`}>
                 <div className={`library-component-preview${isStudio ? ' has-studio-preview' : ''}`}>

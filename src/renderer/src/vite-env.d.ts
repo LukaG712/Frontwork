@@ -58,6 +58,8 @@ export type FrontworkUpdatesBridge = {
 export type FrontworkKitsBridge = {
   fetchRegistry: () => Promise<{ ok: boolean; kits?: unknown[]; error?: string }>
   fetchPack: (url: string) => Promise<{ ok: boolean; pack?: unknown; error?: string }>
+  installInProject?: (command: string) => Promise<{ ok: boolean; output?: string; projectName?: string; error?: string }>
+  openDocs?: (url: string) => Promise<boolean>
 }
 
 declare global {

@@ -80,7 +80,10 @@ export function normalizeKitPack(raw: unknown): FrontworkKitPack {
         astryxComponent: typeof item.astryxComponent === 'string' ? item.astryxComponent as LibraryComponent['astryxComponent'] : undefined,
         astryxVariant: typeof item.astryxVariant === 'string' ? item.astryxVariant : undefined,
         studioComponent: typeof item.studioComponent === 'string' ? item.studioComponent : undefined,
-        studioVariant: typeof item.studioVariant === 'string' ? item.studioVariant : undefined
+        studioVariant: typeof item.studioVariant === 'string' ? item.studioVariant : undefined,
+        externalLibrary: typeof item.externalLibrary === 'string' ? item.externalLibrary : undefined,
+        externalComponent: typeof item.externalComponent === 'string' ? item.externalComponent : undefined,
+        externalVariant: typeof item.externalVariant === 'string' ? item.externalVariant : undefined
       }
     })
 

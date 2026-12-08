@@ -5,6 +5,7 @@ directories:
   buildResources: build
 files:
   - out/**/*
+  - kits/**/*
   - package.json
 asar: true
 compression: normal

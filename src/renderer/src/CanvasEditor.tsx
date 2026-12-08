@@ -42,6 +42,7 @@ import { AgentCursorLayer } from './canvas/AgentCursorLayer'
 import { AiPromptBar, type AiPromptOptions } from './canvas/AiPromptBar'
 import { alignElements, distributeElements, type AlignMode, type DistributeAxis } from './canvas/alignment'
 import { AstryxElementRenderer } from './canvas/AstryxElementRenderer'
+import { isExternalLibraryItem } from './canvas/ExternalLibraryRenderer'
 import { StudioElementRenderer } from './canvas/StudioElementRenderer'
 import { resolveStudioComponent } from '../../shared/studioCatalog'
 import { CanvasContextMenu, type ContextMenuAction } from './canvas/CanvasContextMenu'
@@ -1717,7 +1718,7 @@ function CanvasEditor({
                               </div>
                             )
                           }
-                          if (resolveStudioComponent(element)) {
+                          if (resolveStudioComponent(element) || isExternalLibraryItem(element)) {
                             return (
                               <div
                                 className={`preview-layer preview-studio${hoverClass}`}
@@ -1915,7 +1916,7 @@ function CanvasEditor({
                           const resolvedColor = resolveColorToken(element.colorTokenId, element.color, colorTokens)
                           const resolvedFill = resolveColorToken(element.fillTokenId, element.background, colorTokens)
                           const resolvedRadius = resolveScaleToken(element.radiusTokenId, element.borderRadius, radiusTokens)
-                          const isStudioElement = Boolean(resolveStudioComponent(element))
+                          const isStudioElement = Boolean(resolveStudioComponent(element)) || isExternalLibraryItem(element)
                           const isCustomWidget = Boolean(element.astryxComponent) || isStudioElement
                           return (
                             <div
@@ -1997,7 +1998,10 @@ function CanvasEditor({
                                         astryxComponent: element.astryxComponent,
                                         astryxVariant: element.astryxVariant,
                                         studioComponent: element.studioComponent,
-                                        studioVariant: element.studioVariant
+                                        studioVariant: element.studioVariant,
+                                        externalLibrary: element.externalLibrary,
+                                        externalComponent: element.externalComponent,
+                                        externalVariant: element.externalVariant
                                       })
                                     }] : []),
                                     { id: 'del', label: 'Delete layer', shortcut: 'Del', danger: true, onRun: () => {

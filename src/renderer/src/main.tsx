@@ -8,9 +8,22 @@ import '@astryxdesign/theme-chocolate/theme.css'
 import '@astryxdesign/theme-stone/theme.css'
 import '@astryxdesign/theme-gothic/theme.css'
 import '@astryxdesign/theme-y2k/theme.css'
+import './styles/tailwind-upstream.css'
 import App from './App'
 import './styles.css'
 import './styles/studioKit.css'
+
+if (typeof document !== 'undefined') {
+  const syncDarkClass = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') !== 'light'
+    document.documentElement.classList.toggle('dark', isDark)
+  }
+  syncDarkClass()
+  new MutationObserver(syncDarkClass).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  })
+}
 
 type ErrorBoundaryState = { error: Error | null }
 

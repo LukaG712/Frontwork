@@ -13,11 +13,18 @@ import {
   type AstryxPageTemplate
 } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
+import {
+  ECOSYSTEM_CATEGORIES,
+  ECOSYSTEM_LIBRARIES,
+  isAllowedLibraryInstallCommand,
+  type EcosystemLibraryEntry
+} from '../../shared/ecosystemLibraries'
 import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
 import { buildKitPackFromLibrary, normalizeKitPack, type FrontworkKitPack, type KitRegistryEntry } from '../../shared/kitPack'
 import { normalizeCanvasDocument, type AstryxThemeId, type CanvasDocument } from '../../shared/schema'
 import { resolveStudioComponent } from '../../shared/studioCatalog'
 import { BUILTIN_UI_LIBRARY, LIBRARY_CATEGORIES } from '../../shared/uiLibraryCatalog'
+import { isExternalLibraryItem } from './canvas/ExternalLibraryRenderer'
 import { StudioElementRenderer } from './canvas/StudioElementRenderer'
 import { KitPreviewModal } from './components/KitPreviewModal'
 import type { ColorToken, LibraryComponent, Project, ScaleToken } from './workspace'
@@ -136,7 +143,11 @@ export function LibrariesView({
   onDeleteToken,
   onOpenSettings
 }: LibrariesViewProps) {
-  const [activeTab, setActiveTab] = useState<'all' | 'registry' | 'saved' | 'astryx' | 'uikit' | 'tokens'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'ecosystem' | 'registry' | 'saved' | 'astryx' | 'uikit' | 'tokens'>('all')
+  const [ecosystemCategory, setEcosystemCategory] = useState<string>('All')
+  const [ecosystemQuery, setEcosystemQuery] = useState('')
+  const [installingEcosystemId, setInstallingEcosystemId] = useState<string | null>(null)
+  const [copiedCommandId, setCopiedCommandId] = useState<string | null>(null)
   const [savedQuery, setSavedQuery] = useState('')
   const [savedCategory, setSavedCategory] = useState('All')
   const [componentName, setComponentName] = useState('')
@@ -380,6 +391,60 @@ export function LibrariesView({
     }
   }
 
+  const filteredEcosystemLibraries = useMemo(() => {
+    const q = ecosystemQuery.trim().toLowerCase()
+    return ECOSYSTEM_LIBRARIES.filter((entry) => {
+      if (ecosystemCategory !== 'All' && entry.category !== ecosystemCategory) return false
+      if (q && !`${entry.name} ${entry.tagline} ${entry.category} ${entry.reuseBadge} ${entry.installCommand}`.toLowerCase().includes(q)) {
+        return false
+      }
+      return true
+    })
+  }, [ecosystemCategory, ecosystemQuery])
+
+  async function handleCopyLibraryCommand(entry: EcosystemLibraryEntry, command = entry.installCommand) {
+    try {
+      await navigator.clipboard.writeText(command)
+      setCopiedCommandId(entry.id)
+      window.setTimeout(() => setCopiedCommandId((cur) => (cur === entry.id ? null : cur)), 1800)
+    } catch {
+      setImportStatus(`Install command for ${entry.name}: ${command}`)
+    }
+  }
+
+  async function handleRunLibraryInstall(entry: EcosystemLibraryEntry, command = entry.installCommand) {
+    const installFn = window.frontwork?.kits?.installInProject
+    if (!installFn) {
+      await handleCopyLibraryCommand(entry, command)
+      setImportStatus(`Copied install command for ${entry.name}: ${command}`)
+      return
+    }
+    setInstallingEcosystemId(entry.id)
+    setImportStatus(`Running "${command}" in your React project…`)
+    try {
+      const result = await installFn(command)
+      if (result.ok) {
+        setImportStatus(`Installed ${entry.name} in ${result.projectName ?? 'your project'}.`)
+      } else {
+        setImportStatus(result.error ?? `Could not run install command for ${entry.name}.`)
+      }
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : `Failed to install ${entry.name}.`)
+    } finally {
+      setInstallingEcosystemId(null)
+    }
+  }
+
+  function handleOpenLibraryDocs(url: string) {
+    const openDocs = window.frontwork?.kits?.openDocs
+    if (openDocs) {
+      void openDocs(url)
+      return
+    }
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const showEcosystem = activeTab === 'all' || activeTab === 'ecosystem'
   const showRegistry = activeTab === 'all' || activeTab === 'registry'
   const showSaved = activeTab === 'all' || activeTab === 'saved'
   const showAstryx = activeTab === 'all' || activeTab === 'astryx'
@@ -392,7 +457,7 @@ export function LibrariesView({
         <div>
           <div className="eyebrow"><span className="eyebrow-line" /> REUSABLE DESIGN</div>
           <h1>Libraries</h1>
-          <p>Install UI kit packs from GitHub without updating the app, browse built-in kits, and manage design tokens.</p>
+          <p>Reuse genuine upstream React UI libraries directly from npm, submodules &amp; shadcn registries — zero hand-remade clones.</p>
         </div>
         <div className="libraries-header-actions">
           {onInstallKitPack && (
@@ -416,6 +481,7 @@ export function LibrariesView({
       <nav className="libraries-tab-bar" role="tablist" aria-label="Library sections">
         {[
           { id: 'all', label: 'All Libraries' },
+          { id: 'ecosystem', label: 'Upstream Libraries', count: ECOSYSTEM_LIBRARIES.length },
           { id: 'registry', label: 'Kit Registry', count: registryKits.length || undefined },
           { id: 'saved', label: 'My Library', count: components.length },
           { id: 'astryx', label: 'Meta Astryx' },
@@ -437,6 +503,113 @@ export function LibrariesView({
       </nav>
 
       {importStatus && <div className="libraries-status-banner" role="status">{importStatus}</div>}
+
+      {showEcosystem && (
+        <section className="workspace-section" aria-labelledby="ecosystem-libraries-heading">
+          <div className="workspace-section-heading">
+            <div>
+              <h2 id="ecosystem-libraries-heading">Upstream React UI Libraries &amp; Registries</h2>
+              <p>All 18 libraries reused directly via npm packages, upstream Git submodules, official shadcn registries, or agent skills.</p>
+            </div>
+            <label className="page-search libraries-filter-search" style={{ maxWidth: 260 }}>
+              <span aria-hidden="true">⌕</span>
+              <input
+                aria-label="Search upstream libraries"
+                placeholder={`Filter ${ECOSYSTEM_LIBRARIES.length} libraries…`}
+                value={ecosystemQuery}
+                onChange={(event) => setEcosystemQuery(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="category-pill-bar" role="toolbar" aria-label="Upstream library categories">
+            {ECOSYSTEM_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className="category-pill"
+                aria-pressed={ecosystemCategory === cat}
+                onClick={() => setEcosystemCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <div className="kit-registry-grid">
+            {filteredEcosystemLibraries.map((entry) => {
+              const linkedKit = entry.kitId ? registryKits.find((k) => k.id === entry.kitId) : undefined
+              const canRunCli = isAllowedLibraryInstallCommand(entry.installCommand)
+              const isInstalling = installingEcosystemId === entry.id
+              return (
+                <article
+                  className="kit-registry-card"
+                  key={entry.id}
+                  style={{ '--kit-accent': entry.accent } as Record<string, string>}
+                >
+                  <div className="kit-registry-card-top">
+                    <div className="kit-registry-title-wrap">
+                      <span className="kit-registry-dot" style={{ background: entry.accent }} aria-hidden="true" />
+                      <h3 className="kit-registry-title">{entry.name}</h3>
+                    </div>
+                    <div className="kit-registry-badges">
+                      {entry.liveInCanvas && <span className="kit-featured-badge">Live in Canvas</span>}
+                      <span className="kit-version-badge">{entry.reuseBadge}</span>
+                    </div>
+                  </div>
+                  <p className="kit-registry-desc">{entry.tagline}</p>
+                  {entry.attributionNote && (
+                    <p className="ecosystem-attribution-note">{entry.attributionNote}</p>
+                  )}
+                  <div className="ecosystem-command-row">
+                    <code className="ecosystem-command-code" title={entry.installCommand}>{entry.installCommand}</code>
+                    <button
+                      type="button"
+                      className="secondary-button kit-install-btn"
+                      onClick={() => void handleCopyLibraryCommand(entry)}
+                    >
+                      {copiedCommandId === entry.id ? 'Copied ✓' : 'Copy'}
+                    </button>
+                  </div>
+                  <div className="kit-registry-footer">
+                    <div className="kit-registry-meta">
+                      <span className="kit-meta-pill">{entry.category}</span>
+                      <span className="kit-meta-pill">{entry.license}</span>
+                    </div>
+                    <div className="kit-registry-card-actions">
+                      {linkedKit && (
+                        <button
+                          type="button"
+                          className="secondary-button kit-install-btn"
+                          disabled={previewingKitId === linkedKit.id}
+                          onClick={() => void handlePreviewRegistryKit(linkedKit)}
+                        >
+                          {previewingKitId === linkedKit.id ? 'Loading…' : 'Preview Kit'}
+                        </button>
+                      )}
+                      {canRunCli && (
+                        <button
+                          type="button"
+                          className="primary-button kit-install-btn"
+                          disabled={isInstalling}
+                          onClick={() => void handleRunLibraryInstall(entry)}
+                        >
+                          {isInstalling ? 'Installing…' : 'Run in Project'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="secondary-button kit-install-btn"
+                        onClick={() => handleOpenLibraryDocs(entry.docsUrl ?? entry.url)}
+                      >
+                        Docs ↗
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {onInstallKitPack && showRegistry && (
         <section className="workspace-section" aria-labelledby="kit-registry-heading">
@@ -762,7 +935,7 @@ export function LibrariesView({
           </div>
         )}
         {filteredSavedComponents.length ? <div className="library-component-grid">{filteredSavedComponents.map((component) => {
-          const isStudio = Boolean(resolveStudioComponent(component))
+          const isStudio = Boolean(resolveStudioComponent(component)) || isExternalLibraryItem(component) || Boolean(component.astryxComponent)
           return (
           <article className="library-component-card" key={component.id}>
             <div className={`library-component-preview${isStudio ? ' has-studio-preview' : ''}`}>

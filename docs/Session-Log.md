@@ -2,6 +2,28 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-07 — Upstream UI Library Reuse (BoardUI Submodule + All 18 React UI & Motion Libraries)
+
+### Changes
+
+- **Zero-Remake Upstream BoardUI Integration (`vendor/boardui` + `StudioElementRenderer.tsx`):**
+  - Mounted [`BoardUI/boardui`](https://github.com/BoardUI/boardui) (MIT) and [`slev12397/beautiful-ui`](https://github.com/slev12397/beautiful-ui) (MIT) as git submodules under `vendor/` in both `Frontwork` and `Frontwork-page` (with `submodules: true` in CI/release/Pages workflows).
+  - Replaced ~1,700 lines of hand-remade base primitives in `StudioElementRenderer.tsx` with direct rendering of genuine upstream `BoardUI/boardui` components (`FREE_COMPONENT_PREVIEWS`, `Button`, `NumberField`) + Tailwind v4 (`@tailwindcss/vite`) and Next.js Vite shims (`src/renderer/src/shims/`).
+- **Direct npm & Official shadcn CLI Reuse (`ExternalLibraryRenderer.tsx` + `kits/`):**
+  - Installed and wired `@base-ui/react`, `@radix-ui/react-*` / `radix-ui`, `cmdk`, `@number-flow/react`, `sonner`, `vaul`, `@astryxdesign/core`, plus official `npx shadcn add` components for **shadcn/ui** and **Magic UI**.
+  - Added installable `.frontwork-kit.json` packs (`astryx-design-system`, `shadcn-ui`, `beautiful-ui`, `magic-ui`, `radix-ui`, `base-ui`, `emil-and-primitives`) to `kits/registry.json` and synced them to `Frontwork-page/public/kits/`.
+- **All 18 Libraries Directory & 1-Click Project Installer (`src/shared/ecosystemLibraries.ts` + `WorkspaceViews.tsx` + `src/main/index.ts`):**
+  - Added the **Upstream Libraries (18)** tab covering all 18 requested libraries (including remote shadcn registries **21st.dev**, **Aceternity UI**, **Rare UI**, **Transitions.dev**, **Bencho**, **Superdesign**, and **Emil Kowalski** skills) with allowlisted `kits:install-in-project` CLI execution, 1-click command copy, kit preview, and docs links.
+
+### Verification
+
+- `Frontwork`: `npm run typecheck`, `npm test`, and `npm run build`.
+- `Frontwork-page`: `npx tsc --noEmit` and `npm run build`.
+
+### Handoff
+
+- Changes are verified locally across `Frontwork` and `Frontwork-page`; commit and push when ready.
+
 ## 2026-12-07 — Frontwork v0.1.6: `@ui-sdk/react` Showcase Website, Web Interface Guidelines AI Critique & Agent Skill
 
 ### Changes

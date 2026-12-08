@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
 import type { AiCodePatchContext, AiFrameSnapshot, AiProviderId, AiRequestConfig } from '../shared/aiTypes'
+import { ECOSYSTEM_LIBRARIES, isAllowedLibraryInstallCommand } from '../shared/ecosystemLibraries'
 import type { DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
 import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
 import { critiqueFrameWithAi, generateCanvasWithAi, generateThemeWithAi, proposeCodePatchWithAi, testAiConnection } from './ai/aiClient'
@@ -415,17 +416,44 @@ ipcMain.handle('updates:open-release', async (_event, url: string) => {
 })
 
 const KIT_REGISTRY_URL = 'https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/registry.json'
+const BUNDLED_KITS_DIR = join(currentDirectory, '../../kits')
+
+const ALLOWED_ECOSYSTEM_ORIGINS = new Set<string>(
+  ECOSYSTEM_LIBRARIES.flatMap((entry) => [entry.url, entry.repoUrl, entry.docsUrl])
+    .filter((u): u is string => Boolean(u))
+    .map((u) => new URL(u).origin)
+)
 
 ipcMain.handle('kits:fetch-registry', async () => {
+  let localKits: Array<{ id?: string } & Record<string, unknown>> = []
+  try {
+    const rawLocal = await readFile(join(BUNDLED_KITS_DIR, 'registry.json'), 'utf8')
+    const parsedLocal = JSON.parse(rawLocal) as { kits?: Array<{ id?: string } & Record<string, unknown>> }
+    if (Array.isArray(parsedLocal.kits)) localKits = parsedLocal.kits
+  } catch {
+    // Fall back to remote registry if bundled kits directory is absent
+  }
+
   try {
     const res = await fetch(KIT_REGISTRY_URL, {
       headers: { Accept: 'application/json', 'User-Agent': 'Frontwork-Desktop' },
       signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS)
     })
-    if (!res.ok) return { ok: false, error: `Registry returned HTTP ${res.status}` }
-    const data = (await readJsonWithSizeLimit(res)) as { kits?: unknown[] }
-    return { ok: true, kits: Array.isArray(data.kits) ? data.kits : [] }
+    if (res.ok) {
+      const data = (await readJsonWithSizeLimit(res)) as { kits?: Array<{ id?: string } & Record<string, unknown>> }
+      const remoteKits = Array.isArray(data.kits) ? data.kits : []
+      if (localKits.length === 0) return { ok: true, kits: remoteKits }
+      const merged = [...localKits]
+      const localIds = new Set(localKits.map((k) => k.id))
+      for (const rk of remoteKits) {
+        if (rk.id && !localIds.has(rk.id)) merged.push(rk)
+      }
+      return { ok: true, kits: merged }
+    }
+    if (localKits.length > 0) return { ok: true, kits: localKits }
+    return { ok: false, error: `Registry returned HTTP ${res.status}` }
   } catch (error) {
+    if (localKits.length > 0) return { ok: true, kits: localKits }
     return { ok: false, error: error instanceof Error ? error.message : 'Could not fetch kit registry.' }
   }
 })
@@ -433,6 +461,15 @@ ipcMain.handle('kits:fetch-registry', async () => {
 ipcMain.handle('kits:fetch-pack', async (_event, url: string) => {
   if (!isAllowedKitPackUrl(url)) {
     return { ok: false, error: 'Only verified JSON kit packs hosted on raw.githubusercontent.com/LukaG712/ are allowed.' }
+  }
+  const filename = basename(new URL(url).pathname)
+  if (/^[a-z0-9._-]+\.frontwork-kit\.json$/i.test(filename)) {
+    try {
+      const localPack = JSON.parse(await readFile(join(BUNDLED_KITS_DIR, filename), 'utf8')) as unknown
+      return { ok: true, pack: localPack }
+    } catch {
+      // Fall through to remote fetch if pack is only on GitHub
+    }
   }
   try {
     const res = await fetch(url, {
@@ -445,6 +482,66 @@ ipcMain.handle('kits:fetch-pack', async (_event, url: string) => {
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not download UI kit pack.' }
   }
+})
+
+ipcMain.handle('kits:install-in-project', async (event, command: unknown) => {
+  if (!isAllowedLibraryInstallCommand(command)) {
+    return { ok: false, error: 'Blocked: only official npm, shadcn, boardui, skills, or transitions-dev install commands are allowed.' }
+  }
+  let targetDir = selectedProjectDirectory
+  let targetName = selectedProjectName
+  if (!targetDir) {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const picked = window
+      ? await dialog.showOpenDialog(window, { title: 'Select React + Tailwind Project Folder', properties: ['openDirectory'] })
+      : await dialog.showOpenDialog({ title: 'Select React + Tailwind Project Folder', properties: ['openDirectory'] })
+    if (picked.canceled || !picked.filePaths[0]) {
+      return { ok: false, error: 'Installation cancelled — no project folder selected.' }
+    }
+    targetDir = picked.filePaths[0]
+    targetName = basename(targetDir)
+    selectedProjectDirectory = targetDir
+    selectedProjectName = targetName
+  }
+
+  return new Promise<{ ok: boolean; output?: string; projectName?: string; error?: string }>((resolvePromise) => {
+    const child = spawn(command, {
+      cwd: targetDir,
+      shell: true,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    })
+    let combined = ''
+    const collect = (chunk: Buffer | string) => {
+      combined = `${combined}${chunk.toString()}`.slice(-4000)
+    }
+    child.stdout?.on('data', collect)
+    child.stderr?.on('data', collect)
+    child.once('error', (err) => {
+      resolvePromise({ ok: false, projectName: targetName, error: err.message })
+    })
+    child.once('exit', (code) => {
+      if (code === 0) {
+        resolvePromise({ ok: true, projectName: targetName, output: combined.trim() })
+      } else {
+        resolvePromise({ ok: false, projectName: targetName, error: combined.trim() || `Command exited with code ${code ?? 'unknown'}.` })
+      }
+    })
+  })
+})
+
+ipcMain.handle('kits:open-docs', async (_event, url: unknown) => {
+  if (typeof url !== 'string') return false
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === 'https:' && ALLOWED_ECOSYSTEM_ORIGINS.has(parsed.origin)) {
+      await shell.openExternal(parsed.toString())
+      return true
+    }
+  } catch {
+    return false
+  }
+  return false
 })
 
 function createWindow() {
