@@ -85,6 +85,7 @@ export type AssistantSettings = {
   model: string
   animateCursors?: boolean
   defaultUseAstryx?: boolean
+  disabledSkillIds?: string[]
 }
 
 export type CanvasPreferences = {
@@ -434,7 +435,10 @@ export function normalizeSettings(saved: unknown): WorkspaceSettings {
         endpointUrl: typeof rawAssistant.endpointUrl === 'string' ? rawAssistant.endpointUrl.trim() : '',
         model: typeof rawAssistant.model === 'string' ? rawAssistant.model.trim() : '',
         animateCursors: typeof rawAssistant.animateCursors === 'boolean' ? rawAssistant.animateCursors : true,
-        defaultUseAstryx: typeof rawAssistant.defaultUseAstryx === 'boolean' ? rawAssistant.defaultUseAstryx : true
+        defaultUseAstryx: typeof rawAssistant.defaultUseAstryx === 'boolean' ? rawAssistant.defaultUseAstryx : true,
+        disabledSkillIds: Array.isArray(rawAssistant.disabledSkillIds)
+          ? rawAssistant.disabledSkillIds.filter((id): id is string => typeof id === 'string')
+          : []
       }
     : undefined
 

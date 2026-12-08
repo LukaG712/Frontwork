@@ -1,0 +1,49 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { isAllowedLibraryInstallCommand } from './ecosystemLibraries'
+import {
+  buildActiveSkillsPromptBlock,
+  buildSkillMarkdown,
+  CURATED_UPSTREAM_SKILLS,
+  parseSkillMarkdown,
+  toSkillSlug
+} from './skillsCatalog'
+
+describe('skillsCatalog (Agent Skills SKILL.md)', () => {
+  it('parses and round-trips SKILL.md YAML frontmatter and body', () => {
+    const md = buildSkillMarkdown(
+      'Obsidian Motion',
+      'Use crisp 180ms ease-out transitions and 8px spacing.',
+      '# Rules\n- Keep animations subtle and purposeful.'
+    )
+    const parsed = parseSkillMarkdown(md, 'obsidian-motion', 'custom', '/tmp/SKILL.md')
+    expect(parsed.id).toBe('custom:obsidian-motion')
+    expect(parsed.name).toBe('Obsidian Motion')
+    expect(parsed.description).toBe('Use crisp 180ms ease-out transitions and 8px spacing.')
+    expect(parsed.body).toContain('Keep animations subtle')
+    expect(toSkillSlug('My Custom Skill!!')).toBe('my-custom-skill')
+  })
+
+  it('builds a bounded active skills system-prompt addendum', () => {
+    const block = buildActiveSkillsPromptBlock([
+      {
+        id: 'builtin:frontwork',
+        name: 'Frontwork',
+        description: 'Studio skill',
+        body: 'Prefer Astryx and BoardUI components.',
+        source: 'builtin'
+      }
+    ])
+    expect(block).toContain('Active Agent Skills')
+    expect(block).toContain('### Skill: Frontwork')
+    expect(block).toContain('Prefer Astryx and BoardUI components.')
+    expect(buildActiveSkillsPromptBlock([])).toBe('')
+  })
+
+  it('ensures all curated upstream skills use safe allowlisted install commands', () => {
+    expect(CURATED_UPSTREAM_SKILLS.length).toBeGreaterThanOrEqual(5)
+    for (const skill of CURATED_UPSTREAM_SKILLS) {
+      expect(isAllowedLibraryInstallCommand(skill.installCommand)).toBe(true)
+    }
+  })
+})

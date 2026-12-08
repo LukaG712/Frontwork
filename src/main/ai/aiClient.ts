@@ -50,6 +50,13 @@ export function buildJunieCliArgs(
   if (model && model.toLowerCase() !== 'auto') {
     args.push('--model', model)
   }
+  if (Array.isArray(config.skillLocations)) {
+    for (const loc of config.skillLocations) {
+      if (loc.trim()) {
+        args.push('--skill-location', loc.trim())
+      }
+    }
+  }
   args.push('--system-prompt', systemPrompt, '--task', userPrompt)
   return args
 }
@@ -151,8 +158,12 @@ async function callProvider(
   userPrompt: string,
   fetchImpl: FetchLike = fetch
 ): Promise<string> {
+  const effectiveSystemPrompt = config.skillInstructions?.trim()
+    ? `${systemPrompt}\n\n${config.skillInstructions.trim()}`
+    : systemPrompt
+
   if (config.provider === 'junie') {
-    return callJunieCli(config, apiKey, systemPrompt, userPrompt)
+    return callJunieCli(config, apiKey, effectiveSystemPrompt, userPrompt)
   }
 
   const preset = AI_PROVIDER_PRESETS[config.provider]
@@ -179,7 +190,7 @@ async function callProvider(
         body: JSON.stringify({
           model,
           max_tokens: 2048,
-          system: systemPrompt,
+          system: effectiveSystemPrompt,
           messages: [{ role: 'user', content: userPrompt }]
         })
       })
@@ -212,7 +223,7 @@ async function callProvider(
         model,
         temperature: 0.4,
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: effectiveSystemPrompt },
           { role: 'user', content: userPrompt }
         ]
       })

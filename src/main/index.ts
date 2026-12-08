@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { chmod, readFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { findLoopbackServerUrl, hasDevelopmentScript, normalizeDevelopmentCommand, type DevelopmentServerStatus } from '../shared/developmentServer'
@@ -9,6 +10,14 @@ import type { AiCodePatchContext, AiFrameSnapshot, AiProviderId, AiRequestConfig
 import { ECOSYSTEM_LIBRARIES, isAllowedLibraryInstallCommand } from '../shared/ecosystemLibraries'
 import type { DevServerLogEntry, VisualPatchRequest } from '../shared/liveEditing'
 import type { CanvasDocument, LibraryData, WorkspaceData } from '../shared/schema'
+import {
+  buildActiveSkillsPromptBlock,
+  buildSkillMarkdown,
+  parseSkillMarkdown,
+  toSkillSlug,
+  type AgentSkill,
+  type SkillSource
+} from '../shared/skillsCatalog'
 import { critiqueFrameWithAi, generateCanvasWithAi, generateThemeWithAi, proposeCodePatchWithAi, testAiConnection } from './ai/aiClient'
 import { SecretStore } from './ai/secretStore'
 import { ChangeSetManager } from './codegen/changeSetManager'
@@ -237,6 +246,129 @@ ipcMain.handle('live-code:apply-changeset', () => changeSetManager.applyAll())
 ipcMain.handle('live-code:revert-last-apply', () => changeSetManager.revertLastApply())
 ipcMain.handle('live-code:read-snippet', (_event, filePath: string, line: number) => changeSetManager.readSourceSnippet(filePath, line))
 
+const BUNDLED_SKILLS_DIR = join(currentDirectory, '../../skills')
+
+function getCustomSkillsDir(): string {
+  return join(app.getPath('userData'), 'skills')
+}
+
+async function scanSkillsDirectory(dirPath: string, source: SkillSource): Promise<AgentSkill[]> {
+  if (!existsSync(dirPath)) return []
+  const found: AgentSkill[] = []
+  try {
+    const entries = await readdir(dirPath, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const skillFile = join(dirPath, entry.name, 'SKILL.md')
+      if (!existsSync(skillFile)) continue
+      try {
+        const raw = await readFile(skillFile, 'utf8')
+        found.push(parseSkillMarkdown(raw, entry.name, source, skillFile))
+      } catch {
+        // Ignore unreadable skill file
+      }
+    }
+  } catch {
+    // Ignore unreadable directory
+  }
+  return found
+}
+
+async function discoverAgentSkills(): Promise<AgentSkill[]> {
+  const roots: { dir: string; source: SkillSource }[] = [
+    { dir: BUNDLED_SKILLS_DIR, source: 'builtin' },
+    { dir: getCustomSkillsDir(), source: 'custom' },
+    { dir: join(homedir(), '.junie', 'skills'), source: 'junie' }
+  ]
+  if (selectedProjectDirectory) {
+    roots.push(
+      { dir: join(selectedProjectDirectory, 'skills'), source: 'project' },
+      { dir: join(selectedProjectDirectory, '.junie', 'skills'), source: 'project' },
+      { dir: join(selectedProjectDirectory, '.claude', 'skills'), source: 'project' },
+      { dir: join(selectedProjectDirectory, '.agents', 'skills'), source: 'project' }
+    )
+  }
+  const seen = new Set<string>()
+  const result: AgentSkill[] = []
+  for (const root of roots) {
+    const skills = await scanSkillsDirectory(root.dir, root.source)
+    for (const skill of skills) {
+      if (seen.has(skill.id)) continue
+      seen.add(skill.id)
+      result.push(skill)
+    }
+  }
+  return result
+}
+
+async function enrichConfigWithActiveSkills(config: AiRequestConfig): Promise<AiRequestConfig> {
+  try {
+    const [allSkills, workspace] = await Promise.all([
+      discoverAgentSkills(),
+      getStorage().loadWorkspace()
+    ])
+    const disabled = new Set(workspace.settings.assistant?.disabledSkillIds ?? [])
+    const activeSkills = allSkills.filter((s) => !disabled.has(s.id))
+    const skillInstructions = buildActiveSkillsPromptBlock(activeSkills)
+    const skillLocations = [BUNDLED_SKILLS_DIR, getCustomSkillsDir()].filter((d) => existsSync(d))
+    return {
+      ...config,
+      ...(skillInstructions ? { skillInstructions } : {}),
+      ...(skillLocations.length > 0 ? { skillLocations } : {})
+    }
+  } catch {
+    return config
+  }
+}
+
+ipcMain.handle('skills:list', async () => {
+  try {
+    const skills = await discoverAgentSkills()
+    return { ok: true, skills }
+  } catch (error) {
+    return { ok: false, skills: [], error: error instanceof Error ? error.message : 'Could not load skills.' }
+  }
+})
+
+ipcMain.handle('skills:save', async (_event, input: { name?: unknown; description?: unknown; body?: unknown }) => {
+  const name = typeof input?.name === 'string' ? input.name.trim() : ''
+  const description = typeof input?.description === 'string' ? input.description.trim() : ''
+  const body = typeof input?.body === 'string' ? input.body.trim() : ''
+  if (!name || !body) {
+    return { ok: false, error: 'Skill name and instructions body are required.' }
+  }
+  const slug = toSkillSlug(name)
+  if (!isSafeProjectId(slug)) {
+    return { ok: false, error: 'Invalid skill name.' }
+  }
+  try {
+    const targetDir = join(getCustomSkillsDir(), slug)
+    const targetFile = join(targetDir, 'SKILL.md')
+    await mkdir(targetDir, { recursive: true })
+    const markdown = buildSkillMarkdown(name, description, body)
+    await writeFile(targetFile, markdown, 'utf8')
+    return { ok: true, skill: parseSkillMarkdown(markdown, slug, 'custom', targetFile) }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not save skill.' }
+  }
+})
+
+ipcMain.handle('skills:delete', async (_event, skillId: unknown) => {
+  if (typeof skillId !== 'string' || !skillId.startsWith('custom:')) {
+    return { ok: false, error: 'Only custom skills created in Frontwork can be deleted here.' }
+  }
+  const slug = skillId.slice('custom:'.length)
+  if (!isSafeProjectId(slug)) {
+    return { ok: false, error: 'Invalid skill identifier.' }
+  }
+  try {
+    await rm(join(getCustomSkillsDir(), slug), { recursive: true, force: true })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not delete skill.' }
+  }
+})
+
 ipcMain.handle('ai:set-key', (_event, provider: AiProviderId, apiKey: string) => getSecretStore().setKey(provider, apiKey))
 ipcMain.handle('ai:get-key-status', () => getSecretStore().getKeyStatus())
 ipcMain.handle('ai:test-connection', async (_event, config: AiRequestConfig) => {
@@ -245,19 +377,23 @@ ipcMain.handle('ai:test-connection', async (_event, config: AiRequestConfig) => 
 })
 ipcMain.handle('ai:generate-canvas', async (_event, config: AiRequestConfig, prompt: string, options?: { useAstryx?: boolean; existingFrame?: AiFrameSnapshot }) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
-  return generateCanvasWithAi(config, key, prompt, fetch, options)
+  const enriched = await enrichConfigWithActiveSkills(config)
+  return generateCanvasWithAi(enriched, key, prompt, fetch, options)
 })
 ipcMain.handle('ai:critique-frame', async (_event, config: AiRequestConfig, snapshot: AiFrameSnapshot) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
-  return critiqueFrameWithAi(config, key, snapshot)
+  const enriched = await enrichConfigWithActiveSkills(config)
+  return critiqueFrameWithAi(enriched, key, snapshot)
 })
 ipcMain.handle('ai:generate-theme', async (_event, config: AiRequestConfig, prompt: string) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
-  return generateThemeWithAi(config, key, prompt)
+  const enriched = await enrichConfigWithActiveSkills(config)
+  return generateThemeWithAi(enriched, key, prompt)
 })
 ipcMain.handle('ai:propose-code-patch', async (_event, config: AiRequestConfig, context: AiCodePatchContext) => {
   const key = (await getSecretStore().getKey(config.provider)) ?? ''
-  return proposeCodePatchWithAi(config, key, context)
+  const enriched = await enrichConfigWithActiveSkills(config)
+  return proposeCodePatchWithAi(enriched, key, context)
 })
 
 ipcMain.handle('window:minimize', (event) => {

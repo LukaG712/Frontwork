@@ -62,6 +62,14 @@ export type FrontworkKitsBridge = {
   openDocs?: (url: string) => Promise<boolean>
 }
 
+import type { AgentSkill } from '../../shared/skillsCatalog'
+
+export type FrontworkSkillsBridge = {
+  list: () => Promise<{ ok: boolean; skills: AgentSkill[]; error?: string }>
+  save: (input: { name: string; description: string; body: string }) => Promise<{ ok: boolean; skill?: AgentSkill; error?: string }>
+  delete: (skillId: string) => Promise<{ ok: boolean; error?: string }>
+}
+
 declare global {
   interface Window {
     frontwork: {
@@ -77,6 +85,7 @@ declare global {
       windowControls?: FrontworkWindowControls
       updates?: FrontworkUpdatesBridge
       kits?: FrontworkKitsBridge
+      skills?: FrontworkSkillsBridge
       liveCode?: FrontworkLiveCodeBridge
       storage?: FrontworkStorageBridge
     }

@@ -47,6 +47,8 @@ export type AiRequestConfig = {
   provider: AiProviderId
   baseUrl?: string
   model: string
+  skillInstructions?: string
+  skillLocations?: string[]
 }
 
 export type AiKeyStatus = Record<AiProviderId, boolean>

@@ -6,6 +6,7 @@ directories:
 files:
   - out/**/*
   - kits/**/*
+  - skills/**/*
   - package.json
 asar: true
 compression: normal
