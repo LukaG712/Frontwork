@@ -287,18 +287,20 @@ export const ECOSYSTEM_LIBRARIES: EcosystemLibraryEntry[] = [
   {
     id: 'transitions-dev',
     name: 'Transitions.dev',
-    tagline: '43+ production-ready UI CSS transitions & motion curves packaged as an npm CLI and AI agent skill.',
+    tagline: '46 crafted UI transitions & motion recipes pulled on demand into your project via the official transitions-dev CLI or agent skill.',
     category: 'Animated & Micro-Interactions',
     reuseMode: 'cli-skill',
     reuseBadge: 'Official CLI + Agent Skill',
     liveInCanvas: false,
     url: 'https://transitions.dev/',
     repoUrl: 'https://github.com/Jakubantalik/transitions.dev',
-    license: 'Source Available / CLI',
-    installCommand: 'npx -y skills add Jakubantalik/transitions-dev',
+    docsUrl: 'https://transitions.dev/library.html',
+    license: 'Transitions.dev License (Free for Projects)',
+    installCommand: 'npx -y transitions-dev@latest add --free',
     sampleInstallCommands: [
+      { label: 'Add All Free', command: 'npx -y transitions-dev@latest add --free' },
       { label: 'Install Agent Skill', command: 'npx -y skills add Jakubantalik/transitions-dev' },
-      { label: 'Run Transitions CLI', command: 'npx -y transitions-dev@latest' }
+      { label: 'List Transitions', command: 'npx -y transitions-dev@latest list' }
     ],
     accent: '#84cc16'
   },
@@ -382,4 +384,59 @@ export function isAllowedLibraryInstallCommand(command: unknown): command is str
     'npx -y @21st-dev/cli@latest '
   ]
   return allowedPrefixes.some((prefix) => trimmed.startsWith(prefix))
+}
+
+export const TRANSITIONS_DEV_SLUGS = [
+  '3d-tilt',
+  'accordion',
+  'avatar-group-hover',
+  'banner-stacking',
+  'card-resize',
+  'card-stack-hover',
+  'checkbox-check',
+  'confetti-burst',
+  'delete-with-smoky-dissolve',
+  'drag-drop-with-physics',
+  'dropdown-menu-morph',
+  'error-state-shake',
+  'get-pro-button',
+  'gooey-plus-menu',
+  'icon-swap',
+  'image-generation-placeholder',
+  'image-open-tilt',
+  'input-clear-with-dissolve',
+  'learn-more-hover',
+  'like-button',
+  'magnetic-slider',
+  'matrix-dot-loader',
+  'menu-dropdown',
+  'modal-open-close',
+  'notification-badge',
+  'number-pop-in',
+  'number-subtle-change',
+  'organic-shimmer',
+  'page-side-by-side',
+  'panel-reveal',
+  'pro-gradient-text',
+  'reasoning-stream',
+  'shimmer-text',
+  'skeleton-loader-and-reveal',
+  'spinner-to-check-morph',
+  'spinning-counter',
+  'streaming-text',
+  'success-check',
+  'tabs-sliding',
+  'text-states-swap',
+  'texts-reveal',
+  'thinking-states',
+  'to-do-reorder',
+  'toast-open-close',
+  'toggle',
+  'tooltip-open-close'
+] as const
+
+export function buildTransitionsDevAddCommand(slug: string): string | null {
+  const clean = slug.trim().toLowerCase()
+  if (!/^[a-z0-9-]+$/.test(clean)) return null
+  return `npx -y transitions-dev@latest add ${clean}`
 }

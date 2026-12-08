@@ -14,9 +14,11 @@ import {
 } from '../../shared/astryxCatalog'
 import { parseW3cDesignTokens, type ImportedTokenSet } from '../../shared/designTokensCodec'
 import {
+  buildTransitionsDevAddCommand,
   ECOSYSTEM_CATEGORIES,
   ECOSYSTEM_LIBRARIES,
   isAllowedLibraryInstallCommand,
+  TRANSITIONS_DEV_SLUGS,
   type EcosystemLibraryEntry
 } from '../../shared/ecosystemLibraries'
 import { ensureDisplayFontsLoaded } from '../../shared/fontCatalog'
@@ -148,6 +150,7 @@ export function LibrariesView({
   const [ecosystemQuery, setEcosystemQuery] = useState('')
   const [installingEcosystemId, setInstallingEcosystemId] = useState<string | null>(null)
   const [copiedCommandId, setCopiedCommandId] = useState<string | null>(null)
+  const [selectedTransitionSlug, setSelectedTransitionSlug] = useState<string>(TRANSITIONS_DEV_SLUGS[0])
   const [savedQuery, setSavedQuery] = useState('')
   const [savedCategory, setSavedCategory] = useState('All')
   const [componentName, setComponentName] = useState('')
@@ -569,6 +572,33 @@ export function LibrariesView({
                       {copiedCommandId === entry.id ? 'Copied ✓' : 'Copy'}
                     </button>
                   </div>
+                  {entry.id === 'transitions-dev' && (
+                    <div className="ecosystem-transition-picker">
+                      <select
+                        aria-label="Choose a Transitions.dev recipe"
+                        className="ecosystem-transition-select"
+                        value={selectedTransitionSlug}
+                        onChange={(event) => setSelectedTransitionSlug(event.target.value)}
+                      >
+                        {TRANSITIONS_DEV_SLUGS.map((slug) => (
+                          <option key={slug} value={slug}>
+                            {slug}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="secondary-button kit-install-btn"
+                        disabled={isInstalling}
+                        onClick={() => {
+                          const cmd = buildTransitionsDevAddCommand(selectedTransitionSlug)
+                          if (cmd) void handleRunLibraryInstall(entry, cmd)
+                        }}
+                      >
+                        Add Recipe
+                      </button>
+                    </div>
+                  )}
                   <div className="kit-registry-footer">
                     <div className="kit-registry-meta">
                       <span className="kit-meta-pill">{entry.category}</span>
@@ -592,7 +622,7 @@ export function LibrariesView({
                           disabled={isInstalling}
                           onClick={() => void handleRunLibraryInstall(entry)}
                         >
-                          {isInstalling ? 'Installing…' : 'Run in Project'}
+                          {isInstalling ? 'Installing…' : entry.id === 'transitions-dev' ? 'Add All Free' : 'Run in Project'}
                         </button>
                       )}
                       <button
@@ -600,7 +630,7 @@ export function LibrariesView({
                         className="secondary-button kit-install-btn"
                         onClick={() => handleOpenLibraryDocs(entry.docsUrl ?? entry.url)}
                       >
-                        Docs ↗
+                        {entry.id === 'transitions-dev' ? 'Library ↗' : 'Docs ↗'}
                       </button>
                     </div>
                   </div>
