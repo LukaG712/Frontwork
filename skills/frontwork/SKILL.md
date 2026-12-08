@@ -21,6 +21,8 @@ Frontwork ships a stdio MCP server at `out/main/mcp.js` (`npm run mcp`):
 ```
 Available MCP tools let you list projects, read canvas documents, add/update frames and layers, and inspect design tokens.
 
+- **JetBrains Junie CLI / Junie Lite**: add the same `mcpServers` block to `~/.junie/mcp/mcp.json` (user scope) or `<project>/.junie/mcp/mcp.json` (project scope), then verify with `/mcp`.
+
 ## 2. Authoring `.frontwork-kit.json` UI Libraries (Zero App Rebuild)
 New UI libraries live in `kits/*.frontwork-kit.json` and are indexed in `kits/registry.json`.
 ```json

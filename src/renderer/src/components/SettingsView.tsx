@@ -88,7 +88,7 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
 
   const [copiedMcp, setCopiedMcp] = useState(false)
   const [apiKeyInput, setApiKeyInput] = useState('')
-  const [keyStatus, setKeyStatus] = useState<AiKeyStatus>({ openrouter: false, openai: false, anthropic: false })
+  const [keyStatus, setKeyStatus] = useState<AiKeyStatus>({ openrouter: false, openai: false, anthropic: false, junie: false })
   const [keyMessage, setKeyMessage] = useState('')
   const [testStatus, setTestStatus] = useState<{ state: 'idle' | 'testing' | 'ok' | 'error'; message: string }>({ state: 'idle', message: '' })
   const [updateState, setUpdateState] = useState<{
@@ -582,8 +582,8 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
           {activeSection === 'ai' && (
             <div className="settings-group">
               <div>
-                <h2>AI Providers (BYOK)</h2>
-                <p>Connect OpenRouter, OpenAI, or Anthropic Claude for AI canvas generation, critique &amp; auto-polish, theme tokens, and diff-gated live code edits. Keys are encrypted via your OS keychain and never stored in project files.</p>
+                <h2>AI Providers (BYOK &amp; Local CLI)</h2>
+                <p>Connect OpenRouter, OpenAI, Anthropic Claude, or JetBrains Junie CLI (Junie Lite) for AI canvas generation, critique &amp; auto-polish, theme tokens, and diff-gated live code edits. Keys are encrypted via your OS keychain and never stored in project files.</p>
               </div>
               <div style={{ display: 'grid', gap: 12 }}>
                 <label className="settings-field">
@@ -596,11 +596,12 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                     <option value="openrouter">OpenRouter (100+ models)</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic Claude</option>
+                    <option value="junie">Junie CLI / Junie Lite (JetBrains)</option>
                   </select>
                 </label>
 
                 <label className="settings-field">
-                  <span>Model</span>
+                  <span>{provider === 'junie' ? 'Model (leave "auto" for Junie Lite)' : 'Model'}</span>
                   <input
                     aria-label="AI model"
                     placeholder={preset.defaultModel}
@@ -610,7 +611,7 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                 </label>
 
                 <label className="settings-field">
-                  <span>Base URL</span>
+                  <span>{provider === 'junie' ? 'Junie CLI Binary' : 'Base URL'}</span>
                   <input
                     aria-label="AI base URL"
                     placeholder={preset.defaultBaseUrl}
@@ -621,7 +622,10 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
 
                 <div className="settings-field">
                   <span>
-                    API Key {keyStatus[provider] ? <em className="key-saved-badge">Saved in OS keychain</em> : <em className="key-missing-badge">Not set</em>}
+                    {provider === 'junie' ? 'Junie API Key (optional for Junie Lite)' : 'API Key'}{' '}
+                    {keyStatus[provider]
+                      ? <em className="key-saved-badge">Saved in OS keychain</em>
+                      : <em className="key-missing-badge">{provider === 'junie' ? 'Using JetBrains Account (Junie Lite)' : 'Not set'}</em>}
                   </span>
                   <div className="settings-key-row">
                     <input
@@ -640,6 +644,11 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
                       </button>
                     )}
                   </div>
+                  {provider === 'junie' && (
+                    <span className="settings-inline-note">
+                      Junie Lite uses your JetBrains Account sign-in (leave API key blank &amp; model as <code>auto</code>). Install via <code>npm install -g @jetbrains/junie-cli</code> or <code>curl -fsSL https://junie.jetbrains.com/install.sh | bash</code>, then run <code>junie</code> once to sign in. Frontwork MCP also works in <code>~/.junie/mcp/mcp.json</code>.
+                    </span>
+                  )}
                   {keyMessage && <span className="settings-inline-note" role="status">{keyMessage}</span>}
                 </div>
 

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import {
   AI_PROVIDER_PRESETS,
   type AiCanvasPlan,
@@ -12,6 +13,121 @@ import {
 import { parseAssistantProposal, type AssistantProposal } from '../../shared/assistantProposals'
 
 export type FetchLike = typeof fetch
+
+export type JunieCliRunner = (
+  binary: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number
+) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>
+
+let customJunieRunner: JunieCliRunner | null = null
+
+export function setJunieCliRunnerForTests(runner: JunieCliRunner | null): void {
+  customJunieRunner = runner
+}
+
+export function isSafeJunieBinary(binary: string): boolean {
+  const trimmed = binary.trim()
+  if (!trimmed || trimmed.length > 260) return false
+  if (/[;&|`$<>\r\n\0]/.test(trimmed)) return false
+  return true
+}
+
+export function buildJunieCliArgs(
+  config: AiRequestConfig,
+  systemPrompt: string,
+  userPrompt: string
+): string[] {
+  const args = [
+    '--skip-update-check',
+    '--output-format',
+    'text',
+    '--agent-mode',
+    'chat'
+  ]
+  const model = config.model.trim()
+  if (model && model.toLowerCase() !== 'auto') {
+    args.push('--model', model)
+  }
+  args.push('--system-prompt', systemPrompt, '--task', userPrompt)
+  return args
+}
+
+function runJunieProcess(
+  binary: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number
+): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(binary, args, {
+      env,
+      shell: false,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    })
+    let stdout = ''
+    let stderr = ''
+    const timer = setTimeout(() => {
+      child.kill()
+      rejectPromise(new Error('Junie CLI timed out after 90 seconds.'))
+    }, timeoutMs)
+
+    child.stdout?.on('data', (chunk: Buffer | string) => {
+      stdout += chunk.toString()
+    })
+    child.stderr?.on('data', (chunk: Buffer | string) => {
+      stderr += chunk.toString()
+    })
+    child.once('error', (err: NodeJS.ErrnoException) => {
+      clearTimeout(timer)
+      if (err.code === 'ENOENT') {
+        rejectPromise(
+          new Error(
+            `Junie CLI binary "${binary}" was not found on PATH. Install Junie CLI (curl -fsSL https://junie.jetbrains.com/install.sh | bash or npm install -g @jetbrains/junie-cli) and sign in with your JetBrains Account for Junie Lite.`
+          )
+        )
+        return
+      }
+      rejectPromise(err)
+    })
+    child.once('close', (exitCode) => {
+      clearTimeout(timer)
+      resolvePromise({ stdout, stderr, exitCode })
+    })
+  })
+}
+
+async function callJunieCli(
+  config: AiRequestConfig,
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  const binary = (config.baseUrl?.trim() || AI_PROVIDER_PRESETS.junie.defaultBaseUrl).trim()
+  if (!isSafeJunieBinary(binary)) {
+    throw new Error('Invalid Junie CLI binary path. Remove shell operators or control characters.')
+  }
+  const args = buildJunieCliArgs(config, systemPrompt, userPrompt)
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  if (apiKey.trim()) {
+    env.JUNIE_API_KEY = apiKey.trim()
+  }
+  const runner = customJunieRunner ?? runJunieProcess
+  const { stdout, stderr, exitCode } = await runner(binary, args, env, 90_000)
+  if (exitCode !== 0) {
+    const detail = (stderr || stdout).trim().slice(0, 300)
+    throw new Error(
+      `Junie CLI exited with code ${exitCode ?? 'unknown'}${detail ? `: ${detail}` : '. Run `junie` once in your terminal to sign in (Junie Lite uses your JetBrains Account).'}`
+    )
+  }
+  const output = stdout.trim()
+  if (!output) {
+    throw new Error('Empty response from Junie CLI.')
+  }
+  return output
+}
 
 /**
  * Extracts a JSON object from an LLM text response (handling optional ```json fences).
@@ -35,6 +151,10 @@ async function callProvider(
   userPrompt: string,
   fetchImpl: FetchLike = fetch
 ): Promise<string> {
+  if (config.provider === 'junie') {
+    return callJunieCli(config, apiKey, systemPrompt, userPrompt)
+  }
+
   const preset = AI_PROVIDER_PRESETS[config.provider]
   const baseUrl = (config.baseUrl?.trim() || preset.defaultBaseUrl).replace(/\/+$/, '')
   const model = config.model.trim() || preset.defaultModel

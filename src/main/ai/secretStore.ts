@@ -66,7 +66,8 @@ export class SecretStore {
     return {
       openai: Boolean(current.openai),
       anthropic: Boolean(current.anthropic),
-      openrouter: Boolean(current.openrouter)
+      openrouter: Boolean(current.openrouter),
+      junie: Boolean(current.junie)
     }
   }
 }

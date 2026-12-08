@@ -1,12 +1,20 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  buildJunieCliArgs,
   critiqueFrameWithAi,
   extractJsonObject,
   generateCanvasWithAi,
   generateThemeWithAi,
-  proposeCodePatchWithAi
+  isSafeJunieBinary,
+  proposeCodePatchWithAi,
+  setJunieCliRunnerForTests,
+  testAiConnection
 } from './aiClient'
+
+afterEach(() => {
+  setJunieCliRunnerForTests(null)
+})
 
 function mockFetchJson(payload: unknown, ok = true, status = 200) {
   return vi.fn(async () => ({
@@ -122,5 +130,46 @@ describe('multi-provider AI client', () => {
       patchFetch
     )
     expect(patch.ok).toBe(true)
+  })
+
+  it('supports JetBrains Junie CLI / Junie Lite headlessly without requiring an API key', async () => {
+    expect(isSafeJunieBinary('junie')).toBe(true)
+    expect(isSafeJunieBinary('/usr/local/bin/junie')).toBe(true)
+    expect(isSafeJunieBinary('junie && rm -rf /')).toBe(false)
+
+    const liteArgs = buildJunieCliArgs({ provider: 'junie', model: 'auto' }, 'SYS', 'TASK')
+    expect(liteArgs).toContain('--skip-update-check')
+    expect(liteArgs).toContain('--output-format')
+    expect(liteArgs).not.toContain('--model')
+
+    const customArgs = buildJunieCliArgs({ provider: 'junie', model: 'sonnet' }, 'SYS', 'TASK')
+    expect(customArgs).toContain('--model')
+    expect(customArgs).toContain('sonnet')
+
+    const runner = vi.fn(async (_bin, _args, env) => ({
+      stdout: '{"status":"ok"}',
+      stderr: '',
+      exitCode: 0,
+      env
+    }))
+    setJunieCliRunnerForTests(runner)
+
+    const ping = await testAiConnection({ provider: 'junie', model: 'auto' }, '')
+    expect(ping.ok).toBe(true)
+    expect(runner).toHaveBeenCalledWith(
+      'junie',
+      expect.arrayContaining(['--skip-update-check', '--output-format', 'text', '--agent-mode', 'chat']),
+      expect.not.objectContaining({ JUNIE_API_KEY: expect.any(String) }),
+      90_000
+    )
+
+    const pingWithKey = await testAiConnection({ provider: 'junie', baseUrl: '/opt/bin/junie', model: 'sonnet' }, 'perm-secret')
+    expect(pingWithKey.ok).toBe(true)
+    expect(runner).toHaveBeenLastCalledWith(
+      '/opt/bin/junie',
+      expect.arrayContaining(['--model', 'sonnet']),
+      expect.objectContaining({ JUNIE_API_KEY: 'perm-secret' }),
+      90_000
+    )
   })
 })
