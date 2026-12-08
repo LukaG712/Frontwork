@@ -3,12 +3,14 @@ export type FrontworkFontEntry = {
   name: string
   family: string
   style: string
-  license: 'SIL OFL 1.1' | 'Apache 2.0'
-  googleSpec: string
+  license: 'SIL OFL 1.1' | 'Apache 2.0' | 'MIT'
+  googleSpec?: string
+  bundled?: boolean
   sample: string
 }
 
 export const FRONTWORK_DISPLAY_FONTS: FrontworkFontEntry[] = [
+  { id: 'opencode', name: 'OpenCode', family: '"OpenCode", monospace', style: 'Modular Wordmark Display', license: 'MIT', bundled: true, sample: 'opencode' },
   { id: 'syne', name: 'Syne', family: '"Syne", sans-serif', style: 'Avant-Garde Wide Display', license: 'SIL OFL 1.1', googleSpec: 'Syne:wght@700;800', sample: 'NEW ERA STUDIO' },
   { id: 'unbounded', name: 'Unbounded', family: '"Unbounded", sans-serif', style: 'Neo-Brutalist Wide Display', license: 'SIL OFL 1.1', googleSpec: 'Unbounded:wght@600;800', sample: 'HEAVY IMPACT' },
   { id: 'bebas-neue', name: 'Bebas Neue', family: '"Bebas Neue", sans-serif', style: 'Condensed Poster Sans', license: 'SIL OFL 1.1', googleSpec: 'Bebas+Neue', sample: 'STREET POSTER 01' },
@@ -26,7 +28,9 @@ export const FRONTWORK_DISPLAY_FONTS: FrontworkFontEntry[] = [
 const FONT_LINK_ID = 'frontwork-display-fonts-css'
 
 export function buildGoogleFontsUrl(): string {
-  const families = FRONTWORK_DISPLAY_FONTS.map((f) => `family=${f.googleSpec}`).join('&')
+  const families = FRONTWORK_DISPLAY_FONTS.filter((f) => Boolean(f.googleSpec))
+    .map((f) => `family=${f.googleSpec}`)
+    .join('&')
   return `https://fonts.googleapis.com/css2?${families}&display=swap`
 }
 
