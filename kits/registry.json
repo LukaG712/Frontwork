@@ -100,12 +100,12 @@
     {
       "id": "frontwork-display-type",
       "name": "Frontwork Display Type Pack",
-      "description": "12 commercial-free (SIL OFL / Apache 2.0) streetwear, condensed poster, brutalist, pixel, cyber, and rough handwritten display fonts + 6 poster accent tokens.",
+      "description": "23 commercial-free (MIT, SIL OFL / Apache 2.0) modular wordmark (OpenCode), distressed grunge, streetwear, retro slanted, condensed poster, brutalist, pixel, cyber, and graffiti display fonts + 6 poster accent tokens.",
       "author": "Frontwork",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "category": "Display Typography",
       "accent": "#bef264",
-      "componentCount": 12,
+      "componentCount": 23,
       "tokenCount": 6,
       "url": "https://raw.githubusercontent.com/LukaG712/Frontwork/main/kits/frontwork-display-type.frontwork-kit.json"
     },
