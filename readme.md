@@ -39,6 +39,21 @@ Frontwork is a standalone product with its own codebase, documentation, and desi
 - **Built-In Meta Astryx Design System.** Switch across all 7 official `@astryxdesign/core` themes (`Neutral`, `Matcha`, `Butter`, `Chocolate`, `Stone`, `Gothic`, `Y2K`) live on the canvas and export clean React 19 code.
 - **Hardened Local-First Security.** Context isolation, strict production CSP, navigation & popup guards, shell-injection blocking, path-traversal validation, OS-keychain secrets, and zero telemetry.
 
+## Product Direction
+
+Frontwork's strategic opportunity is to become a focused, design-first alternative in the AI app-building space, with Lovable as the closest reference point—not a feature-for-feature clone. Build on the visual canvas, AI agents, UI kits, and live React editing to take an idea or canvas into a polished app made of real, editable code in the user's own repository.
+
+Differentiate through design control, local ownership, and a clean handoff to code. Let users bring their preferred backend and deployment instead of recreating an all-in-one cloud platform. This keeps Frontwork focused: Base44 emphasizes an integrated platform, Replit a hosted development environment, and Cursor an AI coding environment, while Frontwork can connect visual product design directly to a local codebase.
+
+## Marketing Approach
+
+Market Frontwork with high-contrast visual hooks, specific user problems, and concise build demonstrations—without relying on gimmicks or implying that generated work is finished software.
+
+1. **Lead with a visual, niche use case.** Show a before-and-after or a working interface appearing live. Choose an identifiable audience, such as solo founders or a specific kind of agency, and keep each demo to one workflow: input, transformation, and a testable result.
+2. **Connect speed to an honest outcome.** Show how quickly someone can move from an idea or rough input to a testable prototype. Describe the practical result—such as a prototype ready to review—rather than model names or architecture, and be clear that generated work still needs review and iteration.
+3. **Make short-form demos easy to follow.** Open in the first seconds with the result, a live generation, or a clear contrast with the old workflow. Use brisk cuts, side-by-side comparisons, or voice-to-prompt and live-edit sequences, then finish with one concrete next step: try a template, remix an example, or test a workflow.
+4. **Avoid false magic and inflated claims.** Don't present a thin mockup as a complete product, promise production reliability for unverified output, or use condescending infomercial framing. Keep the energy high while showing what the tool actually does and where human review is still needed.
+
 ## What You Can Do With Frontwork
 
 - [x] **Design on a Pro Visual Canvas**

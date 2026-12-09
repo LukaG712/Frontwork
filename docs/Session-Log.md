@@ -2,6 +2,28 @@
 
 An append-only handoff for work on this repository. Add the newest entry at the top after each project change; note what changed, how it was checked, and what remains. This log records work history; project plans and options remain the sources of truth for current decisions.
 
+## 2026-12-09 — Document Frontwork marketing approach
+
+### Changes
+
+- Added a four-part marketing approach to the Frontwork overview, covering visual niche demos, honest outcome-led speed messaging, short-form content, and safeguards against gimmicky or misleading claims.
+
+### Verification
+
+- `git diff --check` passed.
+- Automated tests were not run because this was a documentation-only change.
+
+## 2026-12-09 — Document Frontwork product direction
+
+### Changes
+
+- Added a product-direction section to the Frontwork overview, identifying a design-first, local-first app-building focus and its differentiation from Lovable, Base44, Replit, and Cursor.
+
+### Verification
+
+- `git diff --check` passed.
+- Automated tests were not run because this was a documentation-only change.
+
 ## 2026-12-07 — Upstream UI Library Reuse (BoardUI Submodule + All 18 React UI & Motion Libraries)
 
 ### Changes
