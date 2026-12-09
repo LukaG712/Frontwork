@@ -28,6 +28,8 @@
 
 Craft dashboards, landing pages, and interactive prototypes on a matte-obsidian canvas built for speed. Preview your live React + Vite + Tailwind app side by side, inspect & patch real source files with AST diffs, and let your own AI models generate or critique frames with animated multi-agent cursors.
 
+Frontwork is a standalone product with its own codebase, documentation, and design direction. Its place in the [Workbench collection](https://github.com/LukaG712/workbench) is an optional connection for discovery and shared context—not a requirement to build or use the app.
+
 ## Why Frontwork
 
 - **Obsidian Pro-Tool Canvas.** Multi-page frames, drag-box marquee selection, layer grouping (`Ctrl+G` / `Ctrl+Shift+G`), inline double-click text editing, smart snap guides, borders, CSS gradients, right-click context menus, and 12 commercial-free display fonts.
