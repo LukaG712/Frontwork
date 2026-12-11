@@ -45,6 +45,8 @@ Frontwork's strategic opportunity is to become a focused, design-first alternati
 
 Differentiate through design control, local ownership, and a clean handoff to code. Let users bring their preferred backend and deployment instead of recreating an all-in-one cloud platform. This keeps Frontwork focused: Base44 emphasizes an integrated platform, Replit a hosted development environment, and Cursor an AI coding environment, while Frontwork can connect visual product design directly to a local codebase.
 
+See the [Ecosystem Strategy](docs/plans/ecosystem-strategy.md) for how the desktop app, portable kits, showcase, MCP server, agent skill, and future integrations should work together.
+
 ## Marketing Approach
 
 Market Frontwork with high-contrast visual hooks, specific user problems, and concise build demonstrations—without relying on gimmicks or implying that generated work is finished software.
